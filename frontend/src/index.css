@@ -3,6 +3,7 @@
 @import "./styles/mobility.css";
 @import "./styles/session2.css";
 @import "./styles/session3.css";
+@import "./styles/session4.css";
 
 @theme {
   --color-ev-green: #007842;

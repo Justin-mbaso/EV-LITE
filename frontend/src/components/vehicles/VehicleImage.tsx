@@ -56,7 +56,7 @@ export function VehicleImage({
 
   return (
     <>
-      <div className={cn("relative isolate overflow-hidden", className)}>
+      <div data-image-state={image ? "available" : "unavailable"} className={cn("relative isolate overflow-hidden", className)}>
         {image ? (
           <>
           <div className="pointer-events-none absolute inset-0 z-0" aria-hidden="true">
@@ -90,10 +90,10 @@ export function VehicleImage({
           )}
           </>
         ) : (
-          <div className="relative z-10 flex h-full min-h-32 flex-col items-center justify-center text-center text-current">
+          <div className="vehicle-image-fallback relative z-10 flex min-h-32 flex-col items-center justify-center px-4 py-6 text-center text-current">
             <CarFront className="size-14 text-emerald-600" aria-hidden="true" />
             <p className="mt-3 text-sm font-semibold">{emptyTitle}</p>
-            <p className="mt-1 max-w-xs text-xs leading-5 opacity-75">{emptyDescription}</p>
+            <p className="mt-1 max-w-xs text-xs leading-5">{emptyDescription}</p>
           </div>
         )}
       </div>

@@ -1,0 +1,13 @@
+/* Gate 11: compact missing-image treatment within the approved vehicle surface. */
+.vehicle-showcase:has(.vehicle-stage[data-image-state="unavailable"]){min-height:0;grid-template-columns:minmax(0,1.1fr) minmax(220px,.9fr)}
+.vehicle-showcase:has(.vehicle-stage[data-image-state="unavailable"]) .vehicle-showcase-art{margin:0;align-self:center}
+.vehicle-showcase .vehicle-stage[data-image-state="unavailable"]{height:auto;min-height:140px}
+.vehicle-showcase .vehicle-image-fallback{color:#f4f8f5}
+.vehicle-showcase .vehicle-image-fallback>p{color:#f4f8f5}
+.vehicle-showcase .vehicle-image-fallback>p:last-child{color:#d4dfd8}
+.vehicle-showcase .vehicle-image-fallback svg{color:#b4e6cb;width:40px;height:40px}
+@media(max-width:720px){
+ .vehicle-showcase:has(.vehicle-stage[data-image-state="unavailable"]) .vehicle-showcase-art{width:100%;margin:4px 0}
+ .vehicle-showcase .vehicle-stage[data-image-state="unavailable"]{min-height:128px}
+ .vehicle-showcase .vehicle-image-fallback{padding:16px 8px}
+}

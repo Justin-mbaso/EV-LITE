@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { stationDisplayName } from "@/utils/stationDisplayName";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -584,7 +585,7 @@ export default function ChargingStationsPage() {
         onUseDemoRoute={useDemoRoute} canUseDemoRoute={import.meta.env.DEV&&Boolean(routePreview.origin)} onStartNavigation={startNavigation} onSelectAlternative={selectRouteAlternative} />
       : selectedStation ? <div className="station-selection">
         <Button size="sm" variant="ghost" onClick={closeSelection}><ArrowLeft />Back</Button>
-        <div className="station-heading"><span className="station-glyph"><PlugZap /></span><div><StatusLabel>{selectedStation.listingStatus==="demonstration"?"Demo":"Unverified"}</StatusLabel><h1>{selectedStation.name}</h1><p>{selectedStation.address}</p></div></div>
+        <div className="station-heading"><span className="station-glyph"><PlugZap /></span><div><StatusLabel>{selectedStation.listingStatus==="demonstration"?"Demo":"Unverified"}</StatusLabel><h1>{stationDisplayName(selectedStation.name,selectedStation.listingStatus)}</h1><p>{selectedStation.address}</p></div></div>
         <div className="station-essentials">
           {selectedStation.powerOutput!=null&&<div><strong>{selectedStation.powerOutput} kW</strong><span>Rated output</span></div>}
           <div><strong>{getStationConnectorStandards(selectedStation).join(" · ")||"Unavailable"}</strong><span>Listed connectors</span></div>
@@ -602,7 +603,7 @@ export default function ChargingStationsPage() {
         {locationError&&<p className="location-message" role="status">Location unavailable. Distances are hidden. <button onClick={()=>void initializeLocation()}>Retry location</button></p>}
         {stationError&&<div className="action-error" role="alert">{stationError}<Button size="sm" variant="ghost" onClick={()=>void loadCompanyStations()}>Retry</Button></div>}
         {loading?<p role="status"><Loader2 className="animate-spin" />Finding stations…</p>:!visibleStations.length?<div className="empty-stations"><p>No stations found</p><Button variant="secondary" onClick={()=>void clearFilters()}>Clear filters</Button></div>:<div className="home-stations">{visibleStations.map(s=><button key={s.id} className="home-station-row" onClick={()=>handleStationClick(s)}>
-          <span className="station-glyph"><PlugZap aria-hidden="true" /></span><span className="station-row-copy"><strong>{s.name}</strong><small>{s.address}</small><span>{s.powerOutput!=null?s.powerOutput+" kW · ":""}{getStationConnectorStandards(s).join(" / ")||"Connectors unavailable"}{getDistance(s)!=null?" · "+getDistance(s)?.toFixed(1)+" km":""}</span></span>
+          <span className="station-glyph"><PlugZap aria-hidden="true" /></span><span className="station-row-copy"><strong>{stationDisplayName(s.name,s.listingStatus)}</strong><small>{s.address}</small><span>{s.powerOutput!=null?s.powerOutput+" kW · ":""}{getStationConnectorStandards(s).join(" / ")||"Connectors unavailable"}{getDistance(s)!=null?" · "+getDistance(s)?.toFixed(1)+" km":""}</span></span>
           <StatusLabel>{s.listingStatus==="demonstration"?"Demo":"Unverified"}</StatusLabel></button>)}</div>}
         {unmappableCount>0&&<p className="caption">{unmappableCount} station locations unavailable on map.</p>}
       </>}
