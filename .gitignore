@@ -21,4 +21,4 @@
 **/storageState.json
 **/trace.zip
 qa-evidence/
-.local/
+**/.local/

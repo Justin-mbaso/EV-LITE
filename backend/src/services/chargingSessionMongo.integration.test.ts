@@ -9,7 +9,7 @@ import dns from "node:dns";
 
 // Opt-in: retains only newly-created synthetic QA records. Never rewrites existing records.
 test("isolated HTTP persistence, concurrent starts, ownership, snapshots and repeated endings",{skip:process.env.EVLITE_RUN_SESSION_INTEGRATION!=="1",timeout:120000},async(t)=>{
- const values=dotenv.parse(readFileSync(new URL("../../.env.development.local",import.meta.url)));
+ const values=dotenv.parse(readFileSync(process.env.EVLITE_DEV_ENV_FILE || new URL("../../.env.development.local",import.meta.url)));
  assert.ok(values.MONGODB_DB==="evliter_dev"&&values.NODE_ENV==="development"&&/^mongodb(?:\+srv)?:\/\//.test(values.MONGODB_URI??""),"Isolated configuration required");
  for(const [name,value] of Object.entries(values))process.env[name]=value;
  process.env.MONGODB_DB="evliter_dev";process.env.NODE_ENV="development";

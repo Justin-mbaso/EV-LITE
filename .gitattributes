@@ -1,0 +1,2 @@
+# Preserve imported line endings; accept CRLF terminators without hiding real whitespace errors.
+* whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

@@ -7,8 +7,10 @@ import dotenv from "dotenv";
 import OpenAI from "openai";
 
 const backendDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const developmentEnvPath = resolve(backendDirectory, ".env.development.local");
-const standardEnvPath = resolve(backendDirectory, ".env");
+// Optional explicit external files allow local verification without duplicating secrets.
+// Their values still pass the same fail-closed database validation below.
+const developmentEnvPath = resolve(backendDirectory, process.env.EVLITE_DEV_ENV_FILE || ".env.development.local");
+const standardEnvPath = resolve(backendDirectory, process.env.EVLITE_OPENAI_ENV_FILE || ".env");
 const developmentDatabase = "evliter_dev";
 const openAIEnvironmentNames = ["OPENAI_API_KEY", "OPENAI_MODEL"];
 
@@ -35,11 +37,17 @@ function validateDevelopmentConfig(values) {
     );
   }
 
+  const reviewPort = process.env.EVLITE_DEV_PORT;
+  if (reviewPort && (!/^\d+$/.test(reviewPort) || Number(reviewPort) < 1024 || Number(reviewPort) > 65535)) {
+    throw new Error("EVLITE_DEV_PORT must be an unprivileged TCP port. Backend not started.");
+  }
+
   return {
     ...values,
     MONGODB_URI: uri,
     MONGODB_DB: developmentDatabase,
     NODE_ENV: "development",
+    ...(reviewPort ? { PORT: reviewPort } : {}),
   };
 }
 

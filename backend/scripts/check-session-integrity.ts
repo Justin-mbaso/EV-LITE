@@ -6,7 +6,7 @@ import mongoose from "mongoose";
 let stage="isolated-configuration";
 const startedAt=Date.now();
 async function run() {
-  const values = dotenv.parse(readFileSync(new URL("../.env.development.local", import.meta.url)));
+  const values = dotenv.parse(readFileSync(process.env.EVLITE_DEV_ENV_FILE || new URL("../.env.development.local", import.meta.url)));
   if (values.MONGODB_DB !== "evliter_dev" || values.NODE_ENV !== "development" || !/^mongodb(?:\+srv)?:\/\//.test(values.MONGODB_URI ?? "")) throw new Error("Isolation configuration rejected");
   stage="mongoose.connect";
   if(process.argv.includes("--dns-fallback")){

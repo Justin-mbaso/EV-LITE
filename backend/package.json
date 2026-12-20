@@ -6,7 +6,7 @@
     "dev": "node scripts/start-local-dev.mjs",
     "dev:watch": "tsx watch src/index.ts",
     "dev:isolated": "node scripts/start-isolated-dev.mjs",
-    "start": "node dist/index.js",
+    "start": "node scripts/start-production.mjs",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "tsx --test src/services/vehicleCatalog/openEvDataProvider.test.ts src/services/vehicleCatalog/afdcTesla2023Provider.test.ts src/services/advisor/advisorService.test.ts src/services/advisor/trustedContextService.test.ts src/services/advisor/evAdvisorTools.test.ts src/services/advisor/openAIAdvisorProvider.test.ts",
