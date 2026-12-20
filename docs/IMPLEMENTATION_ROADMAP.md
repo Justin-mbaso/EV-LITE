@@ -13,9 +13,11 @@ Approved consolidated schedule, 16 December 2026. This supersedes earlier gate n
 | 2 | 8 | Activity, history and usage | 20 December: ended app record and nullable metrics verified in actual isolated readback; responsive fixtures pass |
 | 3 | 9 | Application refinement, multiple owned vehicles and one server-selected vehicle | Implemented; responsive garage, selection, recovery and long-label checks pass |
 | 3 | 10 | Integrated testing, live services, regression and final acceptance | Software acceptance complete with documented external limitations; see SESSION_3_IMPLEMENTATION_REPORT.md |
-| 4 | 11 | Secure monorepo organization/history migration and authorized GitHub operations | Not authorized |
+| 4 | 11 | Secure consolidated repository, final scoped polish, documentation and integrated verification | Local implementation and acceptance complete; fresh paid AI retest and publication remain explicitly bounded in SESSION_4_GATE_11_REPORT.md |
 
 ## Current execution authorization
+
+Session 4: the owner accepted Sessions 1-3 subject to documented external limitations and authorized Gate 11. Work proceeds in the separate EV-LITE repository, preserving both originals, all accepted product behavior, clean history and author attribution. Only local commits are authorized; GitHub destination, publication and deployment need separate owner approval. See SESSION_4_GATE_11_REPORT.md for completion evidence.
 
 20 December completion: [SESSION_3_IMPLEMENTATION_REPORT.md](SESSION_3_IMPLEMENTATION_REPORT.md) and [SESSION_3_CHANGED_FILES.md](SESSION_3_CHANGED_FILES.md) consolidate the current results. Actual evliter_dev connection/ping, safe session indexes, owned multi-vehicle persistence and connected Demo charging acceptance supersede the historical connectivity blockers below. The broad browser run passed 75 tests with two opt-in skips; focused follow-ups are reported separately. Physical driving, live charger telemetry and recovery email delivery remain external limitations. Gate 11 is not authorized or started.
 

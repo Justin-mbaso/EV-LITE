@@ -1,5 +1,9 @@
 # EV-LITE product decision log
 
+## Session 4 authorization — Gate 11
+
+The owner accepted Sessions 1–3 with their documented external limitations and authorized the existing final Gate 11: four scoped presentation refinements, a separate consolidated repository, safe history preservation, source/history secret review, developer documentation and integrated regression verification. Original repositories remain unchanged backups. Local commits in the new repository are authorized. GitHub destination, visibility, remote creation, push and deployment remain subject to explicit owner authorization. This supersedes the historical Gate 11 lock below without changing the approved product or visual direction.
+
 ## Session 3 authorization — 20 December 2026
 
 The owner conditionally accepted Session 2 and authorized Gates 9–10 continuously. Palette B, Inter, the compact rail and Home/Vehicle/Activity remain approved. The prior single-vehicle limit is explicitly superseded: authenticated users may save multiple confirmed vehicles and persist one selected vehicle using the existing User.primaryVehicleId relationship. Switching affects future context, never historical or active session snapshots. Add vehicles through the existing reviewed recognition/manual flow; preserve ownership, idempotency, unknown specifications and ambiguity recovery. Do not implement deletion, wallets, payments or fleet administration. Migrate obsolete browser assertions without disabling meaningful coverage. Diagnose isolated connectivity without weakening security; verify evliter_dev before any writes. Gate 11 requires separate authorization after acceptance.
