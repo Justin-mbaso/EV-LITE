@@ -1,0 +1,24 @@
+# Local credentials (templates are deliberately publishable)
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.template
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/coverage/
+**/test-results/
+**/playwright-report/
+**/generated-vehicle-images/
+**/*.log
+**/*.tsbuildinfo
+**/*.local
+**/.DS_Store
+**/.idea/
+**/.vscode/*
+!**/.vscode/extensions.json
+**/*-storage-state.json
+**/storageState.json
+**/trace.zip
+qa-evidence/
+.local/
