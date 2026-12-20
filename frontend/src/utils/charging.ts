@@ -62,19 +62,3 @@ export function formatOperatingHours(hours: {
 
   return `Mon-Fri: ${weekdays.open} - ${weekdays.close}, Sat-Sun: ${weekends.open} - ${weekends.close}`;
 }
-
-/**
- * Gets the station icon path based on availability
- * @param availableConnectors - Number of available connectors
- * @param totalConnectors - Total number of connectors
- * @returns Icon path
- */
-export function getStationIcon(
-  availableConnectors: number,
-  totalConnectors: number
-): string {
-  if (availableConnectors === 0) return "/icons/station-red.png";
-  if (availableConnectors < totalConnectors / 2)
-    return "/icons/station-yellow.png";
-  return "/icons/station-green.png";
-}

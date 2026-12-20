@@ -13,22 +13,27 @@ export function Sidebar({
   onNavigate,
   onStoreSelect,
 }: SidebarProps) {
-  const { sidebarOpen, handleClose } = useSidebar();
+  const { sidebarOpen, isMobile, handleClose } = useSidebar();
   const { navigationItems } = useNavigationItems();
 
   return (
     <>
       {/* Mobile Overlay */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 md:hidden bg-black/20"
+      {sidebarOpen && isMobile && (
+        <button
+          type="button"
+          aria-label="Close navigation"
+          className="fixed inset-0 z-40 bg-ev-navy/35 backdrop-blur-[2px]"
           onClick={handleClose}
         />
       )}
 
       {/* Sidebar */}
-      <div
-        className={`bg-white border-r border-gray-100 flex flex-col overflow-y-auto fixed inset-y-0 left-0 z-50 w-64 transform transition-transform duration-300 ease-in-out ${
+      <aside
+        aria-label="EV-LITE navigation"
+        aria-hidden={!sidebarOpen}
+        inert={!sidebarOpen}
+        className={`fixed inset-y-0 left-0 z-50 flex w-[320px] flex-col overflow-y-auto border-r border-slate-200/80 bg-white shadow-xl shadow-slate-900/5 transition-transform duration-300 ease-in-out lg:shadow-none ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
@@ -38,7 +43,7 @@ export function Sidebar({
           onNavigate={onNavigate}
           onStoreSelect={onStoreSelect}
         />
-      </div>
+      </aside>
     </>
   );
 }

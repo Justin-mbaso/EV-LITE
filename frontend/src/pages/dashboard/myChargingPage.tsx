@@ -1,5 +1,4 @@
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { StartChargingDialog } from "@/components/StartChargingDialog";
 import { StationInfoModal } from "@/components/StationInfoModal";
@@ -17,7 +16,7 @@ import {
   useCompanyChargingStations,
 } from "@/services/hooks";
 import type { LocationData, ChargingStation } from "@/types/ev";
-import { getUserLocation, getFallbackLocation } from "@/utils/getLocation";
+import { getUserLocation } from "@/utils/getLocation";
 import { formatDuration } from "@/utils/formatting";
 import { cleanStationName, formatOperatingHours } from "@/utils/charging";
 import {
@@ -29,13 +28,32 @@ import {
   Star,
   StopCircle,
   Zap,
-  TrendingUp,
-  Gauge,
-  Activity,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+
+function formatSessionMetric(
+  value: number | null | undefined,
+  metricProvenance: "unverified" | "charger-telemetry" | undefined,
+  decimals: number,
+  unit: string,
+  prefix = ""
+) {
+  if (
+    metricProvenance !== "charger-telemetry" ||
+    value === null ||
+    value === undefined ||
+    !Number.isFinite(value)
+  ) {
+    return "Unavailable";
+  }
+
+  return `${prefix}${value.toFixed(decimals)}${unit}`;
+}
 
 export default function MyChargingPage() {
+  const location = useLocation(), navigate = useNavigate();
+  const handedStation = useRef<string | undefined>(location.state?.startStationId);
   const [activeTab, setActiveTab] = useState<
     "recent" | "this-month" | "all-time"
   >("recent");
@@ -73,30 +91,39 @@ export default function MyChargingPage() {
       }
     : null;
   const currentSession =
-    activeSessionQuery.data || dashboardData?.activeSession || null;
-  const loading =
-    dashboardQuery.isLoading ||
-    sessionsQuery.isLoading ||
-    activeSessionQuery.isLoading;
-  const error =
-    dashboardQuery.error || sessionsQuery.error || activeSessionQuery.error
-      ? String(
-          dashboardQuery.error ||
-            sessionsQuery.error ||
-            activeSessionQuery.error
-        )
-      : null;
+    activeSessionQuery.data !== undefined
+      ? activeSessionQuery.data
+      : dashboardData?.activeSession ?? null;
+  const canCreateSession =
+    !activeSessionQuery.isFetching &&
+    !activeSessionQuery.isError &&
+    !currentSession;
+  const sessionCheckState = activeSessionQuery.isError
+    ? "failed"
+    : activeSessionQuery.isFetching
+      ? "checking"
+      : currentSession
+        ? "active"
+        : "ready";
+  useEffect(() => {
+    if (!handedStation.current || !canCreateSession) return;
+    setShowStartDialog(true);
+    navigate("/dashboard/activity", { replace: true, state: null });
+  }, [canCreateSession, navigate]);
+  const historyQuery = activeTab === "all-time" ? dashboardQuery : sessionsQuery;
+  const historySessions = sessions.filter(
+    (session) => session.id !== currentSession?.id
+  );
 
   // Get user location on mount
   useEffect(() => {
-    getUserLocation({}, true) // Use fallback if location unavailable
+    getUserLocation({})
       .then((location) => {
         setUserLocation(location);
       })
       .catch((error) => {
-        // If fallback also fails, use fallback location directly
-        console.warn("Location unavailable, using fallback:", error.message);
-        setUserLocation(getFallbackLocation());
+        console.info("Location unavailable:", error.message);
+        setUserLocation(null);
       });
   }, []);
 
@@ -135,8 +162,8 @@ export default function MyChargingPage() {
       address: string;
       location: { lat: number; lng: number };
       connectorTypes: string[];
-      powerOutput: number;
-      realtimeAvailability: "Available" | "Occupied" | "Out of Service";
+      powerOutput?: number;
+      realtimeAvailability?: "Available" | "Occupied" | "Out of Service";
       isCompanyStation: boolean;
       distance?: number;
       amenities?: string[];
@@ -144,6 +171,12 @@ export default function MyChargingPage() {
       pricePerKWh?: number;
     };
   }) => {
+    if (!canCreateSession) {
+      throw new Error(
+        "An active session check must succeed before creating a new record."
+      );
+    }
+
     try {
       // Get station data if not provided
       let station = data.station;
@@ -165,17 +198,20 @@ export default function MyChargingPage() {
             lat: foundStation.latitude,
             lng: foundStation.longitude,
           },
-          connectorTypes: foundStation.connectors.map((c) => c.type),
-          powerOutput: Math.max(...foundStation.connectors.map((c) => c.power)),
-          realtimeAvailability:
-            foundStation.availability.availableConnectors > 0
-              ? "Available"
-              : "Occupied",
-          isCompanyStation: true,
+          connectorTypes:
+            foundStation.connectorTypes ??
+            foundStation.connectors.map((connector) => connector.id),
+          powerOutput: foundStation.powerOutput,
+          isCompanyStation: false,
           distance: foundStation.distance,
           amenities: foundStation.amenities,
-          operatingHours: formatOperatingHours(foundStation.operatingHours),
-          pricePerKWh: foundStation.pricing.basePrice * 100, // Convert to Naira
+          operatingHours:
+            typeof foundStation.operatingHours === "string"
+              ? foundStation.operatingHours
+              : foundStation.operatingHours
+                ? formatOperatingHours(foundStation.operatingHours)
+                : undefined,
+          pricePerKWh: foundStation.pricing?.basePrice,
         };
       }
 
@@ -205,7 +241,6 @@ export default function MyChargingPage() {
     try {
       await endSessionMutation.mutateAsync({
         sessionId: currentSession.id,
-        batteryLevelEnd: currentSession.batteryLevel,
       });
 
       // Refetch data after successful end
@@ -215,20 +250,117 @@ export default function MyChargingPage() {
         sessionsQuery.refetch();
       }
     } catch (err) {
-      console.error("Error stopping charging session:", err);
+      console.error("Error ending charging session record:", err);
     }
   };
 
+  const handleStartDialogOpenChange = (open: boolean) => {
+    if (open && !canCreateSession) return;
+    setShowStartDialog(open);
+  };
+
+  const renderHistoryContent = (
+    emptyTitle: string,
+    emptyDescription: string
+  ) => {
+    if (historyQuery.isLoading) {
+      return <LoadingState message="Loading sessions..." />;
+    }
+
+    if (historyQuery.error) {
+      return (
+        <div
+          role="alert"
+          className="flex flex-col items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-sm text-red-700">
+            Charging history could not be loaded.
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void historyQuery.refetch()}
+            disabled={historyQuery.isFetching}
+          >
+            {historyQuery.isFetching ? "Retrying..." : "Retry"}
+          </Button>
+        </div>
+      );
+    }
+
+    if (historySessions.length === 0) {
+      return (
+        <EmptyState title={emptyTitle} description={emptyDescription} />
+      );
+    }
+
+    return (
+      <div className="space-y-3">
+        {historySessions.map((session) => (
+          <SessionCard key={session.id} session={session} />
+        ))}
+      </div>
+    );
+  };
+
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-full bg-ev-surface">
       <PageHeader
         icon={Zap}
         title="My Charging"
-        description="Track your charging sessions and energy usage"
+        description="Review app-managed session records and station details"
+        action={!currentSession && !activeSessionQuery.isError ? (
+          <Button
+            type="button"
+            onClick={() => handleStartDialogOpenChange(true)}
+            disabled={!canCreateSession}
+            className="h-11 rounded-xl bg-ev-green px-4 font-semibold text-white shadow-sm hover:bg-green-700"
+          >
+            <Play className="size-4" aria-hidden="true" />
+            {activeSessionQuery.isFetching ? "Checking session…" : "Create App Session"}
+          </Button>
+        ) : undefined}
       />
 
-      <div className="max-w-6xl mx-auto px-6 py-8">
+      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
         <div className="space-y-8">
+          {activeSessionQuery.isError && (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p className="text-sm text-red-700">
+                Active session status could not be verified. Retry before
+                creating another session record.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void activeSessionQuery.refetch()}
+                disabled={activeSessionQuery.isFetching}
+              >
+                {activeSessionQuery.isFetching ? "Checking..." : "Retry check"}
+              </Button>
+            </div>
+          )}
+          {dashboardQuery.error && activeTab !== "all-time" && (
+            <div
+              role="alert"
+              className="flex flex-col items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p className="text-sm text-red-700">
+                Dashboard overview data could not be loaded.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void dashboardQuery.refetch()}
+                disabled={dashboardQuery.isFetching}
+              >
+                {dashboardQuery.isFetching ? "Retrying..." : "Retry"}
+              </Button>
+            </div>
+          )}
           {/* Stats Overview */}
           {userStats && (
             <div>
@@ -240,24 +372,36 @@ export default function MyChargingPage() {
                   icon={<Zap className="h-5 w-5 text-gray-600" />}
                   label="Total Sessions"
                   value={userStats.totalSessions.toString()}
-                  subtitle="This month"
+                  subtitle="Lifetime"
                 />
                 <MetricCard
                   icon={<Battery className="h-5 w-5 text-gray-600" />}
                   label="Energy Used"
-                  value={`${userStats.totalEnergyUsed.toFixed(1)} kWh`}
+                  value={
+                    userStats.totalEnergyUsed === null
+                      ? "Unavailable"
+                      : `${userStats.totalEnergyUsed.toFixed(1)} kWh`
+                  }
                   subtitle="Lifetime"
                 />
                 <MetricCard
                   icon={<DollarSign className="h-5 w-5 text-gray-600" />}
                   label="Total Spent"
-                  value={`$${userStats.totalSpent.toFixed(2)}`}
-                  subtitle="This month"
+                  value={
+                    userStats.totalSpent === null
+                      ? "Unavailable"
+                      : `NGN ${userStats.totalSpent.toFixed(2)}`
+                  }
+                  subtitle="Lifetime"
                 />
                 <MetricCard
                   icon={<Clock className="h-5 w-5 text-gray-600" />}
                   label="Avg Duration"
-                  value={formatDuration(userStats.averageSessionDuration)}
+                  value={
+                    userStats.totalSessions > 0 && userStats.averageSessionDuration != null
+                      ? formatDuration(userStats.averageSessionDuration)
+                      : "Unavailable"
+                  }
                   subtitle="Per session"
                 />
               </div>
@@ -266,11 +410,11 @@ export default function MyChargingPage() {
 
           {/* Current Session */}
           {currentSession && (
-            <div className="border border-gray-200 rounded-lg p-6">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
               <div className="flex items-center justify-between mb-6">
                 <div>
                   <h3 className="text-lg font-medium text-gray-900">
-                    Active Session
+                    Active Session Record
                   </h3>
                   <p className="text-sm font-medium text-gray-900 mt-1">
                     {currentSession.station?.name ||
@@ -284,19 +428,29 @@ export default function MyChargingPage() {
                   )}
                 </div>
                 <div className="text-right">
-                  <p className="text-sm font-medium text-gray-900">
-                    ${currentSession.totalCost.toFixed(2)}
-                  </p>
-                  <p className="text-xs text-gray-500">
-                    {currentSession.energyDelivered.toFixed(1)} kWh
-                  </p>
-                  {currentSession.station?.pricePerKWh && (
-                    <p className="text-xs text-gray-500 mt-1">
-                      ${currentSession.station.pricePerKWh}/kWh
-                    </p>
+                  {currentSession.station?.pricePerKWh !== undefined && (
+                    <>
+                      <p className="text-xs text-gray-500">
+                        Listed station rate
+                      </p>
+                      <p className="text-sm font-medium text-gray-900">
+                        NGN {currentSession.station.pricePerKWh}/kWh
+                      </p>
+                    </>
                   )}
                 </div>
               </div>
+
+              {currentSession.sessionMode !== "charger-integrated" && (
+                <div className="mb-6 p-3 border border-amber-200 bg-amber-50 rounded-lg text-sm text-amber-900">
+                  <p className="font-medium">App-managed session</p>
+                  <p>
+                    Creating or ending this record does not start or stop a
+                    physical charger. Charger integration is pending, so live
+                    charging measurements are unavailable.
+                  </p>
+                </div>
+              )}
 
               {/* Station Details */}
               {currentSession.station && (
@@ -310,27 +464,38 @@ export default function MyChargingPage() {
                         </span>
                       </div>
                     )}
-                    {currentSession.station.powerOutput && (
+                    {currentSession.station.powerOutput !== undefined &&
+                      currentSession.station.powerOutput !== null && (
                       <div className="flex items-center gap-2">
                         <Zap className="h-4 w-4 text-gray-400" />
-                        <span className="text-gray-600">
-                          {currentSession.station.powerOutput} kW
-                        </span>
+                        <div>
+                          <p className="text-xs text-gray-500">
+                            Max station power
+                          </p>
+                          <p className="text-gray-600">
+                            {currentSession.station.powerOutput} kW
+                          </p>
+                        </div>
                       </div>
                     )}
                     {currentSession.station.distance !== undefined && (
                       <div className="flex items-center gap-2">
                         <MapPin className="h-4 w-4 text-gray-400" />
                         <span className="text-gray-600">
-                          {currentSession.station.distance.toFixed(1)} mi away
+                          {currentSession.station.distance.toFixed(1)} km away
                         </span>
                       </div>
                     )}
                     {currentSession.station.realtimeAvailability && (
                       <div className="flex items-center gap-2">
-                        <span className="text-gray-600">
-                          {currentSession.station.realtimeAvailability}
-                        </span>
+                        <div>
+                          <p className="text-xs text-gray-500">
+                            Availability at session start
+                          </p>
+                          <p className="text-gray-600">
+                            {currentSession.station.realtimeAvailability}
+                          </p>
+                        </div>
                       </div>
                     )}
                   </div>
@@ -376,35 +541,38 @@ export default function MyChargingPage() {
               )}
 
               <div className="space-y-4">
-                {/* Battery Level with Start/End Comparison */}
-                <div>
-                  <div className="flex justify-between items-center text-sm text-gray-600 mb-2">
-                    <span>Battery Level</span>
-                    <div className="flex items-center gap-3">
-                      {currentSession.batteryLevelStart !== undefined && (
-                        <span className="text-xs text-gray-500">
-                          Start: {currentSession.batteryLevelStart}%
-                        </span>
-                      )}
-                      <span className="font-medium text-gray-900">
-                        {currentSession.batteryLevel}%
-                      </span>
-                      {currentSession.batteryLevelStart !== undefined && (
-                        <span className="text-xs text-green-600 font-medium flex items-center gap-1">
-                          <TrendingUp className="h-3 w-3" />+
-                          {(
-                            currentSession.batteryLevel -
-                            currentSession.batteryLevelStart
-                          ).toFixed(1)}
-                          %
-                        </span>
-                      )}
-                    </div>
+                {/* Battery values are labeled by source; no gain is inferred. */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-xs text-gray-500">
+                      Starting battery (user-reported)
+                    </p>
+                    <p className="font-medium text-gray-900">
+                      {currentSession.batteryLevelStartSource ===
+                        "user-reported" &&
+                      currentSession.batteryLevelStart !== null &&
+                      currentSession.batteryLevelStart !== undefined
+                        ? `${currentSession.batteryLevelStart}%`
+                        : "Unavailable"}
+                    </p>
                   </div>
-                  <Progress
-                    value={currentSession.batteryLevel}
-                    className="h-2"
-                  />
+                  <div>
+                    <p className="text-xs text-gray-500">
+                      Current battery level
+                    </p>
+                    <p className="font-medium text-gray-900">
+                      {currentSession.batteryLevelSource === "user-reported" &&
+                      currentSession.batteryLevel !== null &&
+                      currentSession.batteryLevel !== undefined
+                        ? `${currentSession.batteryLevel}% (user-reported)`
+                        : currentSession.batteryLevelSource ===
+                              "charger-telemetry" &&
+                            currentSession.batteryLevel !== null &&
+                            currentSession.batteryLevel !== undefined
+                          ? `${currentSession.batteryLevel}% (charger telemetry)`
+                          : "Unavailable"}
+                    </p>
+                  </div>
                 </div>
 
                 {/* Detailed Charging Metrics */}
@@ -425,12 +593,15 @@ export default function MyChargingPage() {
                   <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
                     <div className="flex items-center gap-2 mb-1">
                       <Zap className="h-3.5 w-3.5 text-gray-400" />
-                      <p className="text-xs text-gray-500">Power</p>
+                      <p className="text-xs text-gray-500">Average Power</p>
                     </div>
                     <p className="text-lg font-semibold text-gray-900">
-                      {currentSession.averagePower > 0
-                        ? `${currentSession.averagePower.toFixed(1)} kW`
-                        : "0.0 kW"}
+                      {formatSessionMetric(
+                        currentSession.averagePower,
+                        currentSession.metricProvenance,
+                        1,
+                        " kW"
+                      )}
                     </p>
                   </div>
                   <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
@@ -439,7 +610,12 @@ export default function MyChargingPage() {
                       <p className="text-xs text-gray-500">Energy</p>
                     </div>
                     <p className="text-lg font-semibold text-gray-900">
-                      {currentSession.energyDelivered.toFixed(2)} kWh
+                      {formatSessionMetric(
+                        currentSession.energyDelivered,
+                        currentSession.metricProvenance,
+                        2,
+                        " kWh"
+                      )}
                     </p>
                   </div>
                   <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
@@ -448,45 +624,20 @@ export default function MyChargingPage() {
                       <p className="text-xs text-gray-500">Cost</p>
                     </div>
                     <p className="text-lg font-semibold text-gray-900">
-                      ${currentSession.totalCost.toFixed(2)}
+                      {formatSessionMetric(
+                        currentSession.totalCost,
+                        currentSession.metricProvenance,
+                        2,
+                        "",
+                        "NGN "
+                      )}
                     </p>
                   </div>
                 </div>
 
-                {/* Additional Metrics */}
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 pt-2 border-t border-gray-200">
-                  <div className="flex items-center gap-3">
-                    <Activity className="h-4 w-4 text-gray-400" />
-                    <div>
-                      <p className="text-xs text-gray-500">Efficiency</p>
-                      <p className="text-sm font-medium text-gray-900">
-                        {currentSession.duration > 0
-                          ? (
-                              currentSession.energyDelivered /
-                              (currentSession.duration / 60)
-                            ).toFixed(2)
-                          : "0.00"}{" "}
-                        kWh/h
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <Gauge className="h-4 w-4 text-gray-400" />
-                    <div>
-                      <p className="text-xs text-gray-500">Cost Rate</p>
-                      <p className="text-sm font-medium text-gray-900">
-                        {currentSession.duration > 0
-                          ? (
-                              (currentSession.totalCost /
-                                currentSession.duration) *
-                              60
-                            ).toFixed(2)
-                          : "0.00"}{" "}
-                        $/hour
-                      </p>
-                    </div>
-                  </div>
-                  {currentSession.stationRating && (
+                {/* Additional verified session information */}
+                {currentSession.stationRating !== undefined && (
+                  <div className="pt-2 border-t border-gray-200">
                     <div className="flex items-center gap-3">
                       <Star className="h-4 w-4 text-gray-400" />
                       <div>
@@ -496,16 +647,19 @@ export default function MyChargingPage() {
                         </p>
                       </div>
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <div className="flex space-x-3">
                   <Button
                     onClick={handleStopCharging}
+                    disabled={endSessionMutation.isPending}
                     className="flex-1 bg-red-600 hover:bg-red-700 text-white"
                   >
                     <StopCircle className="h-4 w-4 mr-2" />
-                    Stop Charging
+                    {endSessionMutation.isPending
+                      ? "Ending record..."
+                      : "End Session Record"}
                   </Button>
                   <Button
                     variant="outline"
@@ -522,19 +676,10 @@ export default function MyChargingPage() {
 
           {/* Sessions History */}
           <div>
-            <div className="flex items-center justify-between mb-4">
+            <div className="mb-4 flex items-center justify-between gap-3">
               <h3 className="text-sm font-medium text-gray-700">
                 Charging History
               </h3>
-              {!currentSession && (
-                <Button
-                  onClick={() => setShowStartDialog(true)}
-                  className="bg-gray-900 hover:bg-gray-800 text-white"
-                >
-                  <Play className="h-4 w-4 mr-2" />
-                  Start Charging
-                </Button>
-              )}
             </div>
 
             <Tabs
@@ -566,72 +711,40 @@ export default function MyChargingPage() {
               </TabsList>
 
               <TabsContent value="recent" className="mt-6">
-                <div className="space-y-3">
-                  {loading ? (
-                    <LoadingState message="Loading sessions..." />
-                  ) : sessions.length === 0 ? (
-                    <EmptyState
-                      title="No recent sessions"
-                      description="Your charging history will appear here"
-                    />
-                  ) : (
-                    sessions.map((session) => (
-                      <SessionCard key={session.id} session={session} />
-                    ))
-                  )}
-                </div>
+                {renderHistoryContent(
+                  "No recent sessions",
+                  "Your charging history will appear here"
+                )}
               </TabsContent>
 
               <TabsContent value="this-month" className="mt-6">
-                <div className="space-y-3">
-                  {loading ? (
-                    <LoadingState message="Loading sessions..." />
-                  ) : sessions.length === 0 ? (
-                    <EmptyState
-                      title="No sessions this month"
-                      description="Start a charging session to see it here"
-                    />
-                  ) : (
-                    sessions.map((session) => (
-                      <SessionCard key={session.id} session={session} />
-                    ))
-                  )}
-                </div>
+                {renderHistoryContent(
+                  "No sessions this month",
+                  "Your session records from this month will appear here"
+                )}
               </TabsContent>
 
               <TabsContent value="all-time" className="mt-6">
-                <div className="space-y-3">
-                  {loading ? (
-                    <LoadingState message="Loading sessions..." />
-                  ) : sessions.length === 0 ? (
-                    <EmptyState
-                      title="No sessions found"
-                      description="Your charging history will appear here"
-                    />
-                  ) : (
-                    sessions.map((session) => (
-                      <SessionCard key={session.id} session={session} />
-                    ))
-                  )}
-                </div>
+                {renderHistoryContent(
+                  "No sessions found",
+                  "Your charging history will appear here"
+                )}
               </TabsContent>
             </Tabs>
           </div>
-
-          {error && (
-            <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
-              <p className="text-sm text-red-600">{error}</p>
-            </div>
-          )}
         </div>
       </div>
 
       {/* Start Charging Dialog */}
       <StartChargingDialog
+        initialStationId={handedStation.current}
         open={showStartDialog}
-        onOpenChange={setShowStartDialog}
+        onOpenChange={handleStartDialogOpenChange}
         onStartCharging={handleStartCharging}
         userLocation={userLocation || undefined}
+        sessionCheckState={sessionCheckState}
+        onRetrySessionCheck={() => void activeSessionQuery.refetch()}
+        isSessionCheckRetrying={activeSessionQuery.isFetching}
       />
 
       {/* Station Info Modal */}

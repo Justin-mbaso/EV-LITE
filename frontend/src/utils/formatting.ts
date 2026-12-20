@@ -7,7 +7,8 @@
  * @param minutes - Duration in minutes
  * @returns Formatted string like "2h 30m" or "45m"
  */
-export function formatDuration(minutes: number): string {
+export function formatDuration(minutes: number | null | undefined): string {
+  if (minutes == null || !Number.isFinite(minutes)) return "Unavailable";
   const roundedMinutes = Math.round(minutes);
   const hours = Math.floor(roundedMinutes / 60);
   const mins = roundedMinutes % 60;

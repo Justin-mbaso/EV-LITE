@@ -1,5 +1,59 @@
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./styles/mobility.css";
+@import "./styles/session2.css";
+@import "./styles/session3.css";
+
+@theme {
+  --color-ev-green: #007842;
+  --color-ev-blue: #164fd2;
+  --color-ev-navy: #101114;
+  --color-ev-surface: #f4f5f6;
+  --color-ev-muted: #545961;
+  --color-primary: #101114;
+  --color-primary-foreground: #ffffff;
+  --color-secondary: #f4f5f6;
+  --color-secondary-foreground: #101114;
+  --color-destructive: #a62214;
+  --color-destructive-foreground: #ffffff;
+  --color-card: #ffffff;
+  --color-card-foreground: #101114;
+  --color-popover: #ffffff;
+  --color-popover-foreground: #101114;
+  --color-background: #ffffff;
+  --color-foreground: #101114;
+  --color-muted: #f4f5f6;
+  --color-muted-foreground: #545961;
+  --color-accent: #def7e9;
+  --color-accent-foreground: #101114;
+  --color-border: #e3e5e7;
+  --color-input: #80858b;
+  --color-ring: #164fd2;
+  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #101114;
+  background: #f4f5f6;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: #f4f5f6;
+}
 
 /* Custom scrollbar styles */
 .scrollbar-thin::-webkit-scrollbar {
@@ -8,23 +62,23 @@
 }
 
 .scrollbar-thin::-webkit-scrollbar-track {
-  background: rgb(243 244 246); /* gray-100 */
+  background: rgb(241 245 249); /* slate-100 */
   border-radius: 4px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: rgb(156 163 175); /* gray-400 */
+  background: rgb(148 163 184); /* slate-400 */
   border-radius: 4px;
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: rgb(107 114 128); /* gray-500 */
+  background: rgb(100 116 139); /* slate-500 */
 }
 
 /* For Firefox */
 .scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: rgb(156 163 175) rgb(243 244 246);
+  scrollbar-color: rgb(148 163 184) rgb(241 245 249);
 }
 
 /* Hide scrollbar completely */
@@ -35,4 +89,8 @@
 .scrollbar-hide {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.navigation-map .mapboxgl-ctrl-top-right {
+  top: 6rem;
 }

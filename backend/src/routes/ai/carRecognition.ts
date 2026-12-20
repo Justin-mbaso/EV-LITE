@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth, optionalAuth } from "../../middleware/auth.js";
+import { getGeneratedVehicleImageUrl } from "../../lib/generatedVehicleImages.js";
 import {
   carSpecSchema,
   vinSchema,
@@ -21,6 +22,18 @@ export const carRecognitionRouter = Router();
 const vinBodySchema = z.object({ vin: vinSchema });
 const modelBodySchema = carSpecSchema;
 
+function withImageUrl<T extends { imagePath?: string | null }>(
+  recognition: T,
+  req: any
+) {
+  const backendOrigin = `${req.protocol}://${req.get("host")}`;
+
+  return {
+    ...recognition,
+    imageUrl: getGeneratedVehicleImageUrl(recognition.imagePath, backendOrigin),
+  };
+}
+
 // VIN recognition - can be used with or without authentication
 // If authenticated, the result will be saved with userId
 carRecognitionRouter.post("/vin", optionalAuth, async (req: any, res) => {
@@ -35,7 +48,7 @@ carRecognitionRouter.post("/vin", optionalAuth, async (req: any, res) => {
     // Pass userId if authenticated (will be undefined if not)
     const userId = req.user?.id;
     const result = await recognizeCarByVIN(parse.data.vin, userId);
-    return res.json(result);
+    return res.json(withImageUrl(result, req));
   } catch (err: any) {
     const message = err?.message || "Unknown error";
     return res.status(500).json({ error: "Recognition failed", message });
@@ -56,7 +69,7 @@ carRecognitionRouter.post("/model", optionalAuth, async (req: any, res) => {
     // Pass userId if authenticated (will be undefined if not)
     const userId = req.user?.id;
     const result = await recognizeCarBySpec(parse.data, userId);
-    return res.json(result);
+    return res.json(withImageUrl(result, req));
   } catch (err: any) {
     const message = err?.message || "Unknown error";
     return res.status(500).json({ error: "Recognition failed", message });
@@ -85,7 +98,12 @@ carRecognitionRouter.get("/", requireAuth, async (req: any, res) => {
       parse.data.offset
     );
 
-    return res.json({ recognitions, count: recognitions.length });
+    return res.json({
+      recognitions: recognitions.map((recognition) =>
+        withImageUrl(recognition, req)
+      ),
+      count: recognitions.length,
+    });
   } catch (err: any) {
     const message = err?.message || "Unknown error";
     return res

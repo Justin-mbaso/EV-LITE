@@ -1,5 +1,9 @@
 import api from "@/services/apiClient";
 
+// Recognition also awaits best-effort provider imagery. The shared 30-second
+// limit can expire after identification succeeds but before this response arrives.
+const recognitionTimeoutMs = 120_000;
+
 // Types
 export type RecognizeCarByVINPayload = {
   vin: string;
@@ -56,7 +60,8 @@ export async function recognizeCarByVIN(
 ): Promise<CarRecognitionResponse> {
   const { data } = await api.post<CarRecognitionResponse>(
     "/ai/car-recognition/vin",
-    payload
+    payload,
+    { timeout: recognitionTimeoutMs }
   );
   return data;
 }
@@ -66,7 +71,8 @@ export async function recognizeCarByModel(
 ): Promise<CarRecognitionResponse> {
   const { data } = await api.post<CarRecognitionResponse>(
     "/ai/car-recognition/model",
-    payload
+    payload,
+    { timeout: recognitionTimeoutMs }
   );
   return data;
 }

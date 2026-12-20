@@ -19,9 +19,13 @@ export const chargingStationSchema = z.object({
     lng: z.number(),
   }),
   connectorTypes: z.array(z.string()),
-  powerOutput: z.number(), // in kW
-  realtimeAvailability: z.enum(["Available", "Occupied", "Out of Service"]),
+  powerOutput: z.number().positive().optional(), // station-rated output in kW; not live session power
+  // Legacy field retained for compatibility; static listings do not provide live status.
+  realtimeAvailability: z
+    .enum(["Available", "Occupied", "Out of Service"])
+    .optional(),
   isCompanyStation: z.boolean(),
+  listingStatus: z.enum(["verified", "unverified", "demonstration"]).optional(),
   distance: z.number().optional(), // in km, calculated based on search location
   amenities: z.array(z.string()).optional(),
   operatingHours: z.string().optional(),

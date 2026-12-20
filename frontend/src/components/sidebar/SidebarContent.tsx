@@ -22,17 +22,22 @@ export function SidebarContent({
       <Logo />
 
       {/* Navigation */}
-      <nav className="flex-1 p-4 space-y-1">
-        {navigationItems.map((item, index) => (
-          <div key={index}>
-            <NavigationButton
-              item={item}
-              isActive={isActiveRoute(item.href || "")}
-              onNavigate={onNavigate}
-              onStoreSelect={onStoreSelect}
-            />
-          </div>
-        ))}
+      <nav className="flex-1 px-3 py-5" aria-label="Main navigation">
+        <p className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-slate-400">
+          Workspace
+        </p>
+        <ul className="space-y-1">
+          {navigationItems.map((item, index) => (
+            <li key={index}>
+              <NavigationButton
+                item={item}
+                isActive={isActiveRoute(item.href || "")}
+                onNavigate={onNavigate}
+                onStoreSelect={onStoreSelect}
+              />
+            </li>
+          ))}
+        </ul>
       </nav>
 
       {/* Footer */}

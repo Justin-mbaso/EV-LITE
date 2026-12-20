@@ -1,27 +1,12 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
-
-type ProtectedRouteProps = {
-  requiredRoles?: string[];
-};
-
-export default function ProtectedRoute({
-  requiredRoles = [],
-}: ProtectedRouteProps) {
+import { Feedback } from "@/components/ui/feedback";
+export default function ProtectedRoute({ requiredRoles = [] }: { requiredRoles?: string[] }) {
   const location = useLocation();
-  const { user, loading, hasRole } = useAuth();
-
-  if (loading) {
-    return null;
-  }
-
-  if (!user) {
-    return <Navigate to="/auth/sign-in" state={{ from: location }} replace />;
-  }
-
-  if (!hasRole(requiredRoles)) {
-    return <Navigate to="/unauthorized" replace />;
-  }
-
+  const { user, loading, error, retry, hasRole } = useAuth();
+  if (loading) return <Feedback title="Opening EV-LITE" busy />;
+  if (error) return <Feedback title="Couldn’t restore your session" onRetry={retry} />;
+  if (!user) return <Navigate to="/auth/sign-in" state={{ from: location }} replace />;
+  if (!hasRole(requiredRoles)) return <Navigate to="/unauthorized" replace />;
   return <Outlet />;
 }

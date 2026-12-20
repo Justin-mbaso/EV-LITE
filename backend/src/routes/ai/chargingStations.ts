@@ -99,7 +99,7 @@ chargingStationsRouter.get("/company", async (req, res) => {
       count: stations.length,
     });
   } catch (err: any) {
-    const message = err?.message || "Failed to get company stations";
+    const message = err?.message || "Failed to get station listings";
     return res.status(500).json({ error: "Request failed", message });
   }
 });

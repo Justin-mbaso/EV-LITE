@@ -2,7 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { CarInfo, ConnectorType } from "@/types/ev";
+import { VehicleImage } from "@/components/vehicles/VehicleImage";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Battery,
@@ -14,7 +14,7 @@ import {
   History,
   CheckCircle,
 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
@@ -26,9 +26,11 @@ import type {
   CarRecognitionResponse,
   CarRecognitionHistory,
 } from "@/services/api/modules/carRecognition";
-import { useCarInfoStore } from "@/store/carInfoStore";
 import { formatDateTime } from "@/utils/formatting";
 import { CONNECTOR_TYPES_ARRAY } from "@/constants/charging";
+import { useVehicleSpecificationLookup } from "@/services/hooks/vehicleSpecifications";
+import { useAuth } from "@/context/AuthContext";
+import type { VehicleSpecificationCandidate } from "@/services/api/modules/vehicleSpecifications";
 
 const vinSchema = z.object({
   vin: z
@@ -50,49 +52,43 @@ const modelSchema = z.object({
 type VinFormData = z.infer<typeof vinSchema>;
 type ModelFormData = z.infer<typeof modelSchema>;
 
-// Helper function to convert CarRecognitionResponse to CarInfo
-function convertToCarInfo(response: CarRecognitionResponse): CarInfo {
-  // Get the primary connector type (use first available or default to Type 2)
-  const connectorType: ConnectorType =
-    (response.connectorTypes?.[0] as ConnectorType) || "Type 2";
+function formatCatalogueValue(value: unknown, unit?: string): string {
+  return typeof value === "number" || typeof value === "string"
+    ? `${value}${unit ? ` ${unit}` : ""}`
+    : "Not provided";
+}
 
-  // Calculate battery capacity (convert from string or use default)
-  const batteryCapacity =
-    response.charging?.capacityKWh ||
-    (response.battery
-      ? parseFloat(response.battery.replace(/[^\d.]/g, ""))
-      : 75); // Default 75 kWh if not available
-
-  // Get max charging power (prefer DC, fallback to AC, then default)
-  const maxChargingPower =
-    response.charging?.dcMaxKw ||
-    response.charging?.acMaxKw ||
-    response.charging?.onboardChargerKw ||
-    11; // Default 11 kW AC
-
-  // Estimate range based on battery capacity (rough estimate: 4 miles per kWh)
-  const estimatedRange = batteryCapacity * 4;
-
-  return {
-    id: response.vin || `${response.make}-${response.model}-${response.year}`,
-    make: response.make,
-    model: response.model,
-    year: response.year,
-    vin: response.vin,
-    batteryCapacity,
-    chargingConnector: connectorType,
-    maxChargingPower,
-    estimatedRange,
-    imageUrl: response.imageUrl || undefined,
-  };
+function candidateLabel(candidate: VehicleSpecificationCandidate): string {
+  const variant = candidate.identity.trim ?? (
+    candidate.identity.variant && !/grouping|unspecified/i.test(candidate.identity.variant)
+      ? candidate.identity.variant
+      : undefined
+  );
+  return [variant, candidate.identity.batteryConfiguration, candidate.identity.drivetrain?.toUpperCase()]
+    .filter(Boolean)
+    .join(" · ") || "Configuration details not provided";
 }
 
 export default function AiCarRecognitionPage() {
-  const { setCarInfo: saveCarInfo } = useCarInfoStore();
+  const { user } = useAuth();
   const [carInfo, setCarInfo] = useState<CarRecognitionResponse | null>(null);
+  const [selectedCatalogueVariantId, setSelectedCatalogueVariantId] = useState("");
+  const specificationLookupParams = useMemo(
+    () => carInfo ? {
+      make: carInfo.make,
+      model: carInfo.model,
+      year: carInfo.year,
+      ...(carInfo.trim ? { trim: carInfo.trim } : {}),
+    } : null,
+    [carInfo]
+  );
+  const specificationLookup = useVehicleSpecificationLookup(specificationLookupParams);
+  const selectedCatalogueVariant = specificationLookup.data?.candidates.find(
+    (candidate) => candidate.id === selectedCatalogueVariantId
+  );
 
   // React Query hooks
-  const recognitionHistoryQuery = useCarRecognitionHistory({
+  const recognitionHistoryQuery = useCarRecognitionHistory(user?.userId ?? "", {
     limit: 20,
     offset: 0,
   });
@@ -124,14 +120,10 @@ export default function AiCarRecognitionPage() {
         vin: data.vin,
       });
       setCarInfo(result);
-      // Save to Zustand store
-      const carInfoData = convertToCarInfo(result);
-      saveCarInfo(carInfoData);
-      // Refresh history
-      recognitionHistoryQuery.refetch();
+      setSelectedCatalogueVariantId("");
+      void recognitionHistoryQuery.refetch();
     } catch {
       setCarInfo(null);
-      saveCarInfo(null);
     }
   };
 
@@ -143,44 +135,39 @@ export default function AiCarRecognitionPage() {
         year: data.year,
       });
       setCarInfo(result);
-      // Save to Zustand store
-      const carInfoData = convertToCarInfo(result);
-      saveCarInfo(carInfoData);
-      // Refresh history
-      recognitionHistoryQuery.refetch();
+      setSelectedCatalogueVariantId("");
+      void recognitionHistoryQuery.refetch();
     } catch {
       setCarInfo(null);
-      saveCarInfo(null);
     }
   };
 
   const handleSelectRecognition = (recognition: CarRecognitionHistory) => {
     setCarInfo(recognition);
-    const carInfoData = convertToCarInfo(recognition);
-    saveCarInfo(carInfoData);
+    setSelectedCatalogueVariantId("");
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-full bg-ev-surface">
       {/* Header */}
-      <div className="border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-6 py-8">
+      <div className="border-b border-slate-200/80 bg-white">
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
           <div className="flex items-center space-x-3">
-            <Car className="h-6 w-6 text-gray-400" />
-            <h1 className="text-2xl font-light text-gray-900">
+            <Car className="size-6 text-ev-green" aria-hidden="true" />
+            <h1 className="text-2xl font-bold tracking-tight text-ev-navy">
               Car Recognition
             </h1>
           </div>
-          <p className="text-gray-500 font-light mt-2">
+          <p className="mt-2 text-sm text-slate-600">
             Identify your electric vehicle specifications
           </p>
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:py-8">
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,0.92fr)_minmax(0,1.08fr)] xl:gap-7">
           {/* Recognition Form */}
-          <div>
+          <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-label="Vehicle recognition lookup">
             <Tabs defaultValue="vin" className="w-full">
               <TabsList className="grid w-full grid-cols-2 bg-gray-50">
                 <TabsTrigger
@@ -228,7 +215,7 @@ export default function AiCarRecognitionPage() {
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-gray-900 hover:bg-gray-800 text-white"
+                    className="w-full rounded-xl bg-ev-green text-white hover:bg-green-700"
                   >
                     {loading ? (
                       <>
@@ -314,7 +301,7 @@ export default function AiCarRecognitionPage() {
                   <Button
                     type="submit"
                     disabled={loading}
-                    className="w-full bg-gray-900 hover:bg-gray-800 text-white"
+                    className="w-full rounded-xl bg-ev-green text-white hover:bg-green-700"
                   >
                     {loading ? (
                       <>
@@ -334,29 +321,30 @@ export default function AiCarRecognitionPage() {
                 <p className="text-sm text-green-600 font-medium">
                   Vehicle Recognized
                 </p>
-                <p className="text-xs text-green-600 mt-1">
-                  Confidence: {(carInfo.confidence * 100).toFixed(0)}%
-                </p>
               </div>
             )}
-          </div>
+          </section>
 
           {/* Vehicle Information */}
-          <div>
+          <section className="min-h-[420px] rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-label="Recognition result">
             {carInfo ? (
               <div className="space-y-6">
                 {/* Car Image */}
                 {carInfo.imageUrl && (
-                  <div className="aspect-video bg-gray-50 rounded-lg overflow-hidden border border-gray-200">
-                    <img
-                      src={carInfo.imageUrl}
-                      alt={`${carInfo.make} ${carInfo.model}`}
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        e.currentTarget.style.display = "none";
-                      }}
-                    />
-                  </div>
+                  <VehicleImage
+                    candidates={[{
+                      url: carInfo.imageUrl,
+                      alt: `AI-generated illustration of ${carInfo.year} ${carInfo.make} ${carInfo.model}`,
+                      source: "recognition",
+                    }]}
+                    className="relative aspect-[16/9] w-full rounded-2xl bg-[radial-gradient(ellipse_at_52%_56%,#e5efeb_0%,#f1f5f3_58%,#f8faf9_100%)] sm:rounded-3xl"
+                    imageClassName="absolute inset-0 size-full object-cover object-[center_52%]"
+                    imageFit="cover"
+                    captionClassName="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#101820]/90 via-[#101820]/30 to-transparent px-4 pb-3 pt-12 text-left text-xs font-medium text-white sm:px-5 sm:pb-4"
+                    captionOverride="AI-generated illustration · not a verified photograph or exact-trim image"
+                    emptyTitle="Recognition image unavailable"
+                    emptyDescription="Vehicle details remain available below."
+                  />
                 )}
 
                 {/* Basic Info */}
@@ -378,12 +366,12 @@ export default function AiCarRecognitionPage() {
 
                 {/* Specifications */}
                 <div className="space-y-4">
-                  {carInfo.charging?.capacityKWh && (
+                  {carInfo.charging?.capacityKWh != null && (
                     <div className="flex items-center justify-between py-3 border-b border-gray-100">
                       <div className="flex items-center space-x-3">
                         <Battery className="h-5 w-5 text-gray-400" />
                         <span className="text-sm font-medium text-gray-700">
-                          Battery Capacity
+                          Capacity (type unspecified)
                         </span>
                       </div>
                       <span className="text-sm text-gray-900">
@@ -392,18 +380,18 @@ export default function AiCarRecognitionPage() {
                     </div>
                   )}
 
-                  {(carInfo.charging?.dcMaxKw || carInfo.charging?.acMaxKw) && (
+                  {(carInfo.charging?.dcMaxKw != null || carInfo.charging?.acMaxKw != null) && (
                     <div className="flex items-center justify-between py-3 border-b border-gray-100">
                       <div className="flex items-center space-x-3">
                         <Zap className="h-5 w-5 text-gray-400" />
                         <span className="text-sm font-medium text-gray-700">
-                          Max Charging Power
+                          Maximum charging power
                         </span>
                       </div>
                       <span className="text-sm text-gray-900">
-                        DC: {carInfo.charging?.dcMaxKw || "N/A"} kW
-                        {carInfo.charging?.acMaxKw &&
-                          ` / AC: ${carInfo.charging.acMaxKw} kW`}
+                        {carInfo.charging?.dcMaxKw != null ? `DC: ${carInfo.charging.dcMaxKw} kW` : null}
+                        {carInfo.charging?.dcMaxKw != null && carInfo.charging?.acMaxKw != null ? " / " : null}
+                        {carInfo.charging?.acMaxKw != null ? `AC: ${carInfo.charging.acMaxKw} kW` : null}
                       </span>
                     </div>
                   )}
@@ -479,14 +467,45 @@ export default function AiCarRecognitionPage() {
                     </div>
                   )}
 
-                {/* Data Sources */}
-                {carInfo.sources && carInfo.sources.length > 0 && (
-                  <div className="pt-4 border-t border-gray-100">
-                    <p className="text-xs text-gray-500">
-                      Data sources: {carInfo.sources.join(", ")}
-                    </p>
-                  </div>
-                )}
+                  <section className="rounded-xl border border-slate-200 bg-slate-50 p-4" aria-labelledby="recognition-catalogue-title">
+                    <h4 id="recognition-catalogue-title" className="font-semibold text-ev-navy">Vehicle configuration</h4>
+                    {specificationLookup.isLoading ? (
+                      <p className="mt-2 text-sm text-slate-600" role="status">Checking available configurations…</p>
+                    ) : specificationLookup.isError ? (
+                      <div className="mt-2 text-sm text-amber-900" role="alert">
+                        <p>Vehicle specifications could not be loaded.</p>
+                        <Button type="button" size="sm" variant="outline" className="mt-2" onClick={() => void specificationLookup.refetch()} disabled={specificationLookup.isFetching}>Retry</Button>
+                      </div>
+                    ) : specificationLookup.data?.candidates.length ? (
+                      <>
+                        <Label htmlFor="recognition-catalogue-variant" className="mt-3 block">Choose an optional configuration</Label>
+                        <select id="recognition-catalogue-variant" value={selectedCatalogueVariantId} onChange={(event) => setSelectedCatalogueVariantId(event.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900">
+                        <option value="">Continue without selecting one</option>
+                          {specificationLookup.data.candidates.map((candidate) => (
+                          <option key={candidate.id} value={candidate.id}>{[candidate.identity.year, candidate.identity.make, candidate.identity.model, candidateLabel(candidate)].filter(Boolean).join(" ")}</option>
+                          ))}
+                        </select>
+                        {selectedCatalogueVariant && (
+                          <div className="mt-3 rounded-lg bg-white p-3" aria-live="polite">
+                          <p className="text-xs text-slate-600">{candidateLabel(selectedCatalogueVariant)}</p>
+                          {!selectedCatalogueVariant.identity.trim && <p className="text-xs text-slate-600">Exact trim details are not available.</p>}
+                            <dl className="mt-3 grid gap-2 sm:grid-cols-2">
+                              <div><dt className="text-xs text-slate-500">Gross capacity</dt><dd className="text-sm font-medium">{formatCatalogueValue(selectedCatalogueVariant.specifications.batteryCapacityGrossKWh, "kWh")}</dd></div>
+                              <div><dt className="text-xs text-slate-500">Usable capacity</dt><dd className="text-sm font-medium">{formatCatalogueValue(selectedCatalogueVariant.specifications.batteryCapacityUsableKWh, "kWh")}</dd></div>
+                              <div><dt className="text-xs text-slate-500">Capacity (type unspecified)</dt><dd className="text-sm font-medium">{formatCatalogueValue(selectedCatalogueVariant.specifications.batteryCapacityKWh, "kWh")}</dd></div>
+                              <div><dt className="text-xs text-slate-500">Maximum AC charging</dt><dd className="text-sm font-medium">{formatCatalogueValue(selectedCatalogueVariant.specifications.maxAcChargingPowerKw, "kW")}</dd></div>
+                              <div><dt className="text-xs text-slate-500">Maximum DC charging</dt><dd className="text-sm font-medium">{formatCatalogueValue(selectedCatalogueVariant.specifications.maxDcChargingPowerKw, "kW")}</dd></div>
+                              <div><dt className="text-xs text-slate-500">Connectors</dt><dd className="text-sm font-medium">{selectedCatalogueVariant.connectors.length ? selectedCatalogueVariant.connectors.map((connector) => connector.originalLabel).join(", ") : "Not provided"}</dd></div>
+                            </dl>
+                          </div>
+                        )}
+                        {specificationLookup.data.stale && <p className="mt-2 text-xs text-amber-800">These configuration details may not reflect the latest information.</p>}
+                      </>
+                    ) : (
+                      <p className="mt-2 text-sm text-slate-600">No additional configurations are available.</p>
+                    )}
+                  </section>
+
               </div>
             ) : (
               <div className="text-center py-16">
@@ -495,20 +514,20 @@ export default function AiCarRecognitionPage() {
                   Enter your vehicle information to get started
                 </p>
                 <p className="text-sm text-gray-400 mt-2">
-                  We'll fetch detailed specifications and charging capabilities
+                  Available vehicle details will appear here
                 </p>
               </div>
             )}
-          </div>
+          </section>
         </div>
 
         {/* Recognition History Section */}
-        <div className="mt-12">
+        <section className="mt-8 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7" aria-labelledby="recognition-history-title">
           <div className="flex items-center justify-between mb-6">
             <div className="flex items-center space-x-3">
               <History className="h-5 w-5 text-gray-400" />
-              <h2 className="text-lg font-medium text-gray-900">
-                Recognition History
+              <h2 id="recognition-history-title" className="text-lg font-bold text-ev-navy">
+                Recent recognitions
               </h2>
             </div>
             <Button
@@ -560,9 +579,18 @@ export default function AiCarRecognitionPage() {
 
                 return (
                   <div
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={isSelected}
                     key={recognition.id}
                     onClick={() => handleSelectRecognition(recognition)}
-                    className={`p-4 border rounded-lg cursor-pointer transition-all ${
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        handleSelectRecognition(recognition);
+                      }
+                    }}
+                    className={`w-full p-4 border rounded-lg text-left cursor-pointer transition-all ${
                       isSelected
                         ? "border-gray-900 bg-gray-50"
                         : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
@@ -627,16 +655,20 @@ export default function AiCarRecognitionPage() {
                         </div>
                       </div>
                       {recognition.imageUrl && (
-                        <div className="ml-4 shrink-0">
-                          <img
-                            src={recognition.imageUrl}
-                            alt={`${recognition.make} ${recognition.model}`}
-                            className="w-20 h-20 object-cover rounded border border-gray-200"
-                            onError={(e) => {
-                              e.currentTarget.style.display = "none";
-                            }}
-                          />
-                        </div>
+                        <VehicleImage
+                          candidates={[{
+                            url: recognition.imageUrl,
+                            alt: `Recognition illustration for ${recognition.year} ${recognition.make} ${recognition.model}`,
+                            source: "recognition",
+                          }]}
+                          className="relative ml-4 size-20 shrink-0 rounded-xl bg-slate-950 sm:size-24"
+                          imageClassName="absolute inset-0 size-full object-cover"
+                          imageFit="cover"
+                          captionClassName=""
+                          showCaption={false}
+                          emptyTitle="Image unavailable"
+                          emptyDescription=""
+                        />
                       )}
                     </div>
                   </div>
@@ -644,7 +676,7 @@ export default function AiCarRecognitionPage() {
               })}
             </div>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

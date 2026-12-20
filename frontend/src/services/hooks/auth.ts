@@ -33,14 +33,17 @@ export function useRegister() {
       if (context?.loadingId) {
         notify.dismiss(context.loadingId);
       }
-      notify.success("Account created", "Welcome! You can now sign in");
+      notify.success(
+        "Account created",
+        "Set up your primary vehicle to continue to EV-LITE"
+      );
       return data;
     },
     onError: (error, _, context) => {
       if (context?.loadingId) {
         notify.dismiss(context.loadingId);
       }
-      notify.error("Failed to create account", getErrorMessage(error));
+      void error;
     },
   });
 }
@@ -66,7 +69,7 @@ export function useLogin() {
       if (context?.loadingId) {
         notify.dismiss(context.loadingId);
       }
-      notify.error("Sign in failed", getErrorMessage(error));
+      void error;
     },
   });
 }
@@ -160,7 +163,7 @@ export function useForgotPassword() {
   return useMutation({
     mutationFn: ({ email }: { email: string }) => authApi.forgotPassword(email),
     onMutate: async () => {
-      const loadingId = notify.loading("Sending reset email...");
+      const loadingId = notify.loading("Requesting recovery…");
       return { loadingId };
     },
     onSuccess: (_, __, context) => {
@@ -168,15 +171,15 @@ export function useForgotPassword() {
         notify.dismiss(context.loadingId);
       }
       notify.success(
-        "Reset email sent",
-        "Check your inbox for password reset instructions"
+        "Recovery request received",
+        "Email delivery is not currently connected."
       );
     },
     onError: (error, _, context) => {
       if (context?.loadingId) {
         notify.dismiss(context.loadingId);
       }
-      notify.error("Failed to send reset email", getErrorMessage(error));
+      void error;
     },
   });
 }

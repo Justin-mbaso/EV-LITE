@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import * as chargingSessionsApi from "@/services/api/modules/chargingSessions";
 import { notify, getErrorMessage } from "@/lib/utils";
+import { useAuth } from "@/context/AuthContext";
 
 // ============================================
 // Charging Sessions Queries
@@ -9,16 +10,21 @@ import { notify, getErrorMessage } from "@/lib/utils";
 export function useChargingSessions(
   params?: chargingSessionsApi.GetSessionsParams
 ) {
+  const {user}=useAuth();
   return useQuery({
-    queryKey: ["charging-sessions", params ?? {}],
+    queryKey: ["charging-sessions", user?.userId, params ?? {}],
+    enabled:Boolean(user),
     queryFn: () => chargingSessionsApi.getSessions(params),
     staleTime: 30_000, // 30 seconds
   });
 }
 
 export function useActiveChargingSession() {
+  const {user}=useAuth();
   return useQuery({
-    queryKey: ["charging-sessions", "active"],
+    queryKey: ["charging-sessions", "active",user?.userId],
+    enabled:Boolean(user),
+    retry:false,
     queryFn: chargingSessionsApi.getActiveSession,
     staleTime: 10_000, // 10 seconds - poll frequently for active session
     refetchInterval: 30_000, // Poll every 30 seconds
@@ -28,7 +34,7 @@ export function useActiveChargingSession() {
 export function useChargingStats() {
   return useQuery({
     queryKey: ["charging-stats"],
-    queryFn: chargingSessionsApi.getUserStats,
+    queryFn: () => chargingSessionsApi.getUserStats(),
     staleTime: 60_000, // 1 minute
   });
 }
@@ -49,9 +55,9 @@ export function useStartChargingSession() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: chargingSessionsApi.startChargingSession,
+    mutationFn: (payload:chargingSessionsApi.StartChargingSessionPayload) => chargingSessionsApi.startChargingSession(payload,crypto.randomUUID()),
     onMutate: async () => {
-      const loadingId = notify.loading("Starting charging session...");
+      const loadingId = notify.loading("Creating app-managed session...");
       return { loadingId };
     },
     onSuccess: (_, __, context) => {
@@ -65,15 +71,15 @@ export function useStartChargingSession() {
         notify.dismiss(context.loadingId);
       }
       notify.success(
-        "Charging session started",
-        "Your vehicle is now charging"
+        "App-managed session started",
+        "Your session is recorded in EVLiter; this does not start a physical charger."
       );
     },
-    onError: (error, _, context) => {
+    onError: (_error, _variables, context) => {
       if (context?.loadingId) {
         notify.dismiss(context.loadingId);
       }
-      notify.error("Failed to start charging session", getErrorMessage(error));
+      // The start dialog displays the mutation error inline.
     },
   });
 }
@@ -84,7 +90,7 @@ export function useEndChargingSession() {
   return useMutation({
     mutationFn: chargingSessionsApi.endChargingSession,
     onMutate: async () => {
-      const loadingId = notify.loading("Stopping charging session...");
+      const loadingId = notify.loading("Ending app-managed session...");
       return { loadingId };
     },
     onSuccess: (_, __, context) => {
@@ -97,13 +103,16 @@ export function useEndChargingSession() {
       if (context?.loadingId) {
         notify.dismiss(context.loadingId);
       }
-      notify.success("Charging session ended", "Session stopped successfully");
+      notify.success(
+        "Session record ended",
+        "The EVLiter record has ended; physical charger completion is not confirmed."
+      );
     },
     onError: (error, _, context) => {
       if (context?.loadingId) {
         notify.dismiss(context.loadingId);
       }
-      notify.error("Failed to stop charging session", getErrorMessage(error));
+      notify.error("Failed to end session record", getErrorMessage(error));
     },
   });
 }

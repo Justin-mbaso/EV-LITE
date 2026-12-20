@@ -1,7 +1,11 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -9,62 +13,126 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ContextSheet, type SheetPosition } from "@/components/ContextSheet";
+import { StatusLabel } from "@/components/ui/feedback";
+import { useActiveChargingSession } from "@/services/hooks/chargingSessions";
 import type {
   ChargingStation,
   LocationData,
   StationSearchFilters,
 } from "@/types/ev";
-import MapComponent from "@/components/Map";
-import { useJsApiLoader } from "@react-google-maps/api";
+import MapSurface from "@/components/MapSurface";
+import RoutePreviewPanel, { type RoutePreviewStatus } from "@/components/navigation/RoutePreviewPanel";
 import { getUserLocation, calculateDistance } from "@/utils/getLocation";
 import {
-  DollarSign,
-  MapPin,
+  ArrowLeft,
+  LocateFixed,
+  PlugZap,
+  UserRound,
+  Filter,
   Navigation,
   Search,
-  Star,
-  Zap,
   Loader2,
 } from "lucide-react";
-import { useEffect, useState, type SetStateAction } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { chargingStationsApi } from "@/services/api/modules/chargingStations";
 import {
   CONNECTOR_TYPES,
   POWER_LEVELS,
   DISTANCE_OPTIONS as DISTANCES,
 } from "@/constants/charging";
-import { GOOGLE_MAPS_API_KEY } from "@/constants/config";
-import { getStationIcon } from "@/utils/charging";
+import { useResolvedPrimaryVehicle } from "@/services/hooks/resolvedVehicle";
+import {
+  compareConnectorStandards,
+  connectorMatchesFilter,
+} from "@/utils/connectors";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+
+import { requestNavigationLocation, type NavigationPosition } from "@/services/navigation/location";
+import { calculateNavigationRoute, createDemoRoute } from "@/services/navigation/routeService";
+import { useNavigationSession } from "@/hooks/useNavigationSession";
+import type { NavigationRouteAlternative, NavigationRoutePlan } from "@/types/navigation";
+import type { MapViewport, StationMapMarker } from "@/types/map";
+import { geocodeLocation } from "@/services/map/geocodeService";
+
+function hasValidCoordinates(latitude: number, longitude: number): boolean {
+  return (
+    Number.isFinite(latitude) &&
+    Number.isFinite(longitude) &&
+    latitude >= -90 &&
+    latitude <= 90 &&
+    longitude >= -180 &&
+    longitude <= 180
+  );
+}
+
+function getStationConnectorStandards(station: ChargingStation): string[] {
+  return station.connectorTypes?.length
+    ? station.connectorTypes
+    : station.connectors.map((connector) => connector.type);
+}
 
 export default function ChargingStationsPage() {
-  const { isLoaded } = useJsApiLoader({
-    googleMapsApiKey: GOOGLE_MAPS_API_KEY || "",
-    libraries: ["places", "geometry"],
-  });
-
+  const navigate = useNavigate();
+  const location = useLocation();
+  const navigationSession = useNavigationSession();
+  const activeSession = useActiveChargingSession();
+  const [sheetPosition, setSheetPosition] = useState<SheetPosition>("partial");
+  const homeRef = useRef<HTMLDivElement>(null);
+  const sheetHeight = useRef<ResizeObserver | null>(null);
+  const routeRequest = useRef(0);
+  const manualCamera = useRef(false);
+  const [restorationError, setRestorationError] = useState(false);
   const [stations, setStations] = useState<ChargingStation[]>([]);
+  const [configuredStations, setConfiguredStations] = useState<ChargingStation[]>([]);
   const [loading, setLoading] = useState(false);
-  const [locationLoading, setLocationLoading] = useState(false);
+  const [stationDataReady, setStationDataReady] = useState(false);
+  const [stationError, setStationError] = useState<string | null>(null);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [userLocation, setUserLocation] = useState<LocationData | null>(null);
-  const [map, setMap] = useState<google.maps.Map | null>(null);
-  const [selectedStation, setSelectedStation] =
-    useState<ChargingStation | null>(null);
-  const [directions, setDirections] =
-    useState<google.maps.DirectionsResult | null>(null);
+  const [map, setMap] = useState<MapViewport | null>(null);
+  const lastFit = useRef<{ map: MapViewport; key: string } | null>(null);
+  const selectedStation = navigationSession.selectedStation;
+  const setSelectedStation = navigationSession.selectStation;
+  const [routePreview, setRoutePreview] = useState<{
+    station: ChargingStation;
+    status: RoutePreviewStatus;
+    route: NavigationRoutePlan | null;
+    origin: (LocationData & Partial<Pick<NavigationPosition, "accuracyMeters" | "timestamp">>) | null;
+    error: string | null;
+  } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [filters, setFilters] = useState<StationSearchFilters>({});
+  const [filterDraft, setFilterDraft] = useState<StationSearchFilters>({});
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [compatibilityDraft,setCompatibilityDraft]=useState(false);
+  const [stationTab, setStationTab] = useState("all");
+  const resolvedVehicle = useResolvedPrimaryVehicle();
+  const primaryVehicleQuery = resolvedVehicle.primaryQuery;
+  const primaryVehicle = resolvedVehicle.profile;
+  const vehicleConnectorTypes = resolvedVehicle.connectors.map(
+    (connector) => connector.standard
+  );
+  const connectorDataPending = Boolean(
+    primaryVehicle &&
+      vehicleConnectorTypes.length === 0 &&
+      ((primaryVehicle.catalogueVariantId &&
+        resolvedVehicle.specificationQuery.isPending) ||
+        resolvedVehicle.recognitionQuery.isPending)
+  );
+  const canCheckCompatibility =
+    Boolean(primaryVehicle) &&
+    !primaryVehicleQuery.isLoading &&
+    !primaryVehicleQuery.isError &&
+    !connectorDataPending &&
+    vehicleConnectorTypes.length > 0;
 
   useEffect(() => {
-    if (isLoaded) {
-      initializeLocation();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoaded]);
+    void loadCompanyStations();
+    void initializeLocation();
+  }, []);
 
   const initializeLocation = async () => {
-    setLocationLoading(true);
     setLocationError(null);
 
     try {
@@ -74,116 +142,266 @@ export default function ChargingStationsPage() {
       });
 
       setUserLocation(location);
-      console.log("User location obtained:", location);
-
-      // Load nearby stations once we have the location
-      await loadNearbyStations(location);
     } catch (error) {
       const errorMessage =
         error instanceof Error ? error.message : "Failed to get location";
       setLocationError(errorMessage);
-      console.error("Failed to get location:", error);
-
-      // Set a default location (fallback)
-      const defaultLocation: LocationData = {
-        latitude: 40.7128,
-        longitude: -74.006,
-      };
-      setUserLocation(defaultLocation);
-    } finally {
-      setLocationLoading(false);
+      setUserLocation(null);
     }
   };
 
-  const loadNearbyStations = async (location: LocationData) => {
+  const loadCompanyStations = async () => {
     setLoading(true);
+    setStationError(null);
     try {
-      const connectorTypeParam =
-        (filters.connectorType && filters.connectorType[0]) || "All Types";
-      const resp = await chargingStationsApi.search({
-        location: searchQuery || "Lagos",
-        connectorType: (connectorTypeParam as any) || "All Types",
-        minPower: filters.minPower,
-        maxDistance: filters.maxDistance
-          ? filters.maxDistance * 1.60934
-          : undefined, // miles -> km
-        coordinates: { lat: location.latitude, lng: location.longitude },
-      });
-      setStations(resp.uiStations);
-    } catch (error) {
-      console.error("Failed to load charging stations:", error);
+      const response = await chargingStationsApi.getCompany();
+      setStationDataReady(true);
+      setConfiguredStations(response.uiStations);
+      setStations(response.uiStations);
+    } catch {
+      setStationError("Station listings could not be loaded.");
     } finally {
       setLoading(false);
     }
   };
 
-  const calculateDirections = (
-    origin: LocationData,
-    destination: ChargingStation
+  const loadNearbyStations = async (
+    location: LocationData,
+    appliedFilters: StationSearchFilters,
+    locationQuery: string
   ) => {
-    if (!window.google?.maps?.DirectionsService) {
-      console.warn("DirectionsService not available");
-      return;
+    setLoading(true);
+    setStationError(null);
+    try {
+      const connectorTypeParam =
+        (appliedFilters.connectorType && appliedFilters.connectorType[0]) || "All Types";
+      const resp = await chargingStationsApi.search({
+        location: locationQuery || `${location.latitude},${location.longitude}`,
+        connectorType: connectorTypeParam as
+          | "Type2"
+          | "CCS"
+          | "CHAdeMO"
+          | "Type1"
+          | "GB/T"
+          | "All Types",
+        minPower: appliedFilters.minPower,
+        maxDistance: appliedFilters.maxDistance
+          ? appliedFilters.maxDistance
+          : undefined, // km -> km
+        coordinates: { lat: location.latitude, lng: location.longitude },
+      });
+      setStations(resp.uiStations);
+    } catch {
+      setStationError("Station data could not be updated. Existing listings remain available.");
+      setStations(configuredStations);
+    } finally {
+      setLoading(false);
     }
-
-    const directionsService = new window.google.maps.DirectionsService();
-
-    directionsService.route(
-      {
-        origin: { lat: origin.latitude, lng: origin.longitude },
-        destination: {
-          lat: destination.latitude,
-          lng: destination.longitude,
-        },
-        travelMode: window.google.maps.TravelMode.DRIVING,
-      },
-      (result, status) => {
-        if (status === "OK" && result) {
-          setDirections(result);
-          if (map && result.routes[0]) {
-            const bounds = new window.google.maps.LatLngBounds();
-            result.routes[0].legs.forEach((leg) => {
-              bounds.extend(leg.start_location);
-              bounds.extend(leg.end_location);
-            });
-            map.fitBounds(bounds);
-          }
-        } else {
-          console.error("Directions request failed:", status);
-          setDirections(null);
-        }
-      }
-    );
   };
 
-  const handleStationClick = (station: ChargingStation) => {
+  const calculateRoutePreview = async (station: ChargingStation, origin: LocationData) => {
+    const request = ++routeRequest.current;
+    setRoutePreview({ station, status: "calculating", route: null, origin, error: null });
+    try {
+      const route = await calculateNavigationRoute(origin, {
+        latitude: station.latitude,
+        longitude: station.longitude,
+      });
+      if (request === routeRequest.current) setRoutePreview({ station, status: "ready", route, origin, error: null });
+    } catch (error) {
+      if (request !== routeRequest.current) return;
+      setRoutePreview({
+        station,
+        status: "error",
+        route: null,
+        origin,
+        error: error instanceof Error ? error.message : "The route could not be calculated.",
+      });
+    }
+  };
+
+  const startRoutePreview = async (station: ChargingStation) => {
+    const request = ++routeRequest.current;
+    if (!hasValidCoordinates(station.latitude, station.longitude) || station.listingStatus === "demonstration") return;
     setSelectedStation(station);
-    if (map) {
-      map.setCenter({ lat: station.latitude, lng: station.longitude });
+    setRoutePreview({ station, status: "locating", route: null, origin: null, error: null });
+    try {
+      const position = await requestNavigationLocation();
+      if (request !== routeRequest.current) return;
+      setUserLocation({ latitude: position.latitude, longitude: position.longitude });
+      await calculateRoutePreview(station, position);
+    } catch (error) {
+      if (request !== routeRequest.current) return;
+      setRoutePreview({
+        station,
+        status: "manual",
+        route: null,
+        origin: null,
+        error: error instanceof Error ? error.message : "Current location is unavailable.",
+      });
+    }
+  };
+
+  const calculateManualRoute = async (latitude: number, longitude: number) => {
+    if (!routePreview || !hasValidCoordinates(latitude, longitude)) return;
+    const origin = { latitude, longitude };
+    setUserLocation(origin);
+    await calculateRoutePreview(routePreview.station, origin);
+  };
+
+  const useDemoRoute = () => {
+    if (!import.meta.env.DEV || !routePreview?.origin) return;
+    try {
+      const route = createDemoRoute(routePreview.origin, {
+        latitude: routePreview.station.latitude,
+        longitude: routePreview.station.longitude,
+      });
+      setRoutePreview({ ...routePreview, status: "ready", route, error: null });
+    } catch (error) {
+      setRoutePreview({
+        ...routePreview,
+        status: "error",
+        error: error instanceof Error ? error.message : "The demo route could not be prepared.",
+      });
+    }
+  };
+
+  const startNavigation = () => {
+    if (!routePreview?.route || (routePreview.station.listingStatus === "demonstration" && routePreview.route.source !== "demo")) return;
+    navigationSession.setPlan({ station: routePreview.station, route: routePreview.route });
+    navigate("/dashboard/navigation");
+  };
+
+  const selectRouteAlternative = (alternative: NavigationRouteAlternative) => {
+    setRoutePreview((current) => {
+      if (!current?.route) return current;
+      const currentAlternative: NavigationRouteAlternative = {
+        distanceMeters: current.route.distanceMeters,
+        durationMillis: current.route.durationMillis ?? 0,
+        path: current.route.path,
+        steps: current.route.steps,
+      };
+      return {
+        ...current,
+        route: {
+          ...current.route,
+          distanceMeters: alternative.distanceMeters,
+          durationMillis: alternative.durationMillis,
+          path: alternative.path,
+          steps: alternative.steps,
+          alternatives: [
+            ...(current.route.alternatives ?? []).filter((candidate) => candidate !== alternative),
+            currentAlternative,
+          ],
+        },
+      };
+    });
+  };
+
+  const handleStationClick = useCallback((station: ChargingStation) => {
+    ++routeRequest.current;
+    navigationSession.clearPlan();
+    setSelectedStation(station);
+    setSheetPosition("full");
+    setRoutePreview(null);
+    const validStationLocation = hasValidCoordinates(station.latitude, station.longitude);
+    if (map && validStationLocation) {
+      map.setCenter({ latitude: station.latitude, longitude: station.longitude });
       map.setZoom(15);
     }
 
-    // Calculate directions if user location is available
-    if (userLocation) {
-      calculateDirections(userLocation, station);
-    } else {
-      setDirections(null);
+  }, [map, navigationSession, setSelectedStation]);
+
+  const handleSearch = async (appliedFilters: StationSearchFilters = filters) => {
+    setStationError(null);
+    const locationQuery = searchQuery.trim();
+    let searchLocation = userLocation;
+    if (locationQuery && !configuredStations.some(station => (station.name + " " + station.address).toLowerCase().includes(locationQuery.toLowerCase()))) {
+      try {
+        searchLocation = await geocodeLocation(locationQuery);
+
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "Location search failed.";
+        if (!/not configured|unavailable/i.test(message)) {
+          setStationError(message);
+          return;
+        }
+        searchLocation = null;
+      }
     }
-  };
-
-  const handleSearch = async () => {
-    if (!userLocation) return;
-    setDirections(null); // Clear previous directions
+    setRoutePreview(null);
+    ++routeRequest.current;
     setSelectedStation(null); // Clear selection
-    await loadNearbyStations(userLocation);
+    if (searchLocation && !configuredStations.some(station => locationQuery && (station.name + " " + station.address).toLowerCase().includes(locationQuery.toLowerCase()))) {
+      await loadNearbyStations(searchLocation, appliedFilters, locationQuery);
+      return;
+    }
+
+    if (appliedFilters.maxDistance && !searchLocation) {
+      setStationError("Allow location access or search for a place to filter by distance.");
+      return;
+    }
+
+    const query = locationQuery.toLowerCase();
+    setStations(
+      configuredStations.filter((station) => {
+        const matchesText = !query || `${station.name} ${station.address}`.toLowerCase().includes(query);
+        const selectedConnectorTypes = appliedFilters.connectorType?.filter((type) => type !== "All Types");
+        const matchesConnector =
+          !selectedConnectorTypes?.length ||
+          getStationConnectorStandards(station).some((type) =>
+            selectedConnectorTypes.some((selected) => connectorMatchesFilter(selected, type))
+          );
+        const matchesPower =
+          appliedFilters.minPower == null ||
+          (station.powerOutput != null && station.powerOutput >= appliedFilters.minPower);
+        const distance = getDistance(station);
+        const matchesDistance = appliedFilters.maxDistance == null || (distance != null && distance <= appliedFilters.maxDistance);
+        return matchesText && matchesConnector && matchesPower && matchesDistance;
+      })
+    );
   };
 
-  const handleFilterChange = (key: keyof StationSearchFilters, value: any) => {
-    setFilters((prev) => ({ ...prev, [key]: value }));
+  const handleFilterChange = (key: keyof StationSearchFilters, value: string) => {
+    setFilterDraft((prev) => {
+      if (key === "connectorType") {
+        return {
+          ...prev,
+          connectorType: value === "All Types" ? undefined : [value],
+        };
+      }
+      if (key === "minPower") {
+        return { ...prev, minPower: Number(value) || undefined };
+      }
+      if (key === "maxDistance") {
+        return { ...prev, maxDistance: Number(value) || undefined };
+      }
+      return prev;
+    });
+  };
+
+  const applyFilters = async () => {
+    setFilters(filterDraft);
+    setStationTab(compatibilityDraft&&canCheckCompatibility?"compatible":"all");
+    setFiltersOpen(false);
+    await handleSearch(filterDraft);
+  };
+
+  const clearFilters = async () => {
+    setFilterDraft({});
+    setFilters({});
+    setStationTab("all");
+    setCompatibilityDraft(false);
+    setFiltersOpen(false);
+    await handleSearch({});
   };
 
   const getDistance = (station: ChargingStation) => {
-    if (!userLocation) return null;
+    if (
+      !userLocation ||
+      !hasValidCoordinates(station.latitude, station.longitude) ||
+      !hasValidCoordinates(userLocation.latitude, userLocation.longitude)
+    ) return null;
     return calculateDistance(
       userLocation.latitude,
       userLocation.longitude,
@@ -192,26 +410,23 @@ export default function ChargingStationsPage() {
     );
   };
 
-  const getAvailabilityColor = (station: ChargingStation) => {
-    const available = station.availability.availableConnectors;
-    const total = station.availability.totalConnectors;
-    const percentage = (available / total) * 100;
-
-    if (percentage === 0) return "text-red-600";
-    if (percentage < 50) return "text-yellow-600";
-    return "text-green-600";
+  const getCompatibility = (station: ChargingStation) => {
+    if (!primaryVehicle || !vehicleConnectorTypes.length) return "unknown" as const;
+    return compareConnectorStandards(vehicleConnectorTypes, getStationConnectorStandards(station));
   };
 
   const renderSelectField = (
     label: string,
+    id: string,
     options: Array<{ value: string; label: string }>,
     onValueChange: (value: string) => void,
-    placeholder: string
+    placeholder: string,
+    value?: string
   ) => (
-    <div className="relative">
-      <Label className="text-sm font-medium text-gray-700">{label}</Label>
-      <Select onValueChange={onValueChange}>
-        <SelectTrigger className="mt-2 border-gray-200 focus:border-gray-400">
+    <div className="relative space-y-1.5">
+      <Label htmlFor={id} className="text-xs font-semibold text-slate-700">{label}</Label>
+      <Select value={value} onValueChange={onValueChange}>
+        <SelectTrigger id={id} className="h-10 rounded-lg border-slate-200 focus-visible:ring-ev-green">
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent className="z-50 bg-white">
@@ -229,400 +444,168 @@ export default function ChargingStationsPage() {
     </div>
   );
 
-  const renderStationInfo = (station: ChargingStation, isSelected = false) => (
-    <div
-      key={station.id}
-      className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-        isSelected
-          ? "border-gray-900 bg-gray-50"
-          : "border-gray-200 hover:border-gray-300"
-      }`}
-      onClick={() => handleStationClick(station)}
-    >
-      <div className="flex justify-between items-start">
-        <div className="flex-1">
-          <h4 className="font-medium text-gray-900">{station.name}</h4>
-          <p className="text-sm text-gray-500 mt-1">{station.address}</p>
-          <div className="flex items-center space-x-4 mt-2 text-sm">
-            <span className={`font-medium ${getAvailabilityColor(station)}`}>
-              {station.availability.availableConnectors}/
-              {station.availability.totalConnectors} available
-            </span>
-            {userLocation && (
-              <span className="text-gray-500">
-                {getDistance(station)?.toFixed(1)} mi
-              </span>
-            )}
-          </div>
-        </div>
-        <div className="text-right">
-          <div className="flex items-center space-x-1 mb-1">
-            <Star className="h-4 w-4 text-gray-400" />
-            <span className="text-sm font-medium">{station.rating}</span>
-          </div>
-          <p className="text-sm text-gray-500">
-            ${station.pricing.basePrice.toFixed(2)}/kWh
-          </p>
-        </div>
-      </div>
-    </div>
+  const compatibleStations = useMemo(
+    () => canCheckCompatibility
+      ? stations.filter((station) =>
+          getStationConnectorStandards(station).some((type) =>
+            compareConnectorStandards(vehicleConnectorTypes, [type]) === "compatible"
+          )
+        )
+      : [],
+    [canCheckCompatibility, stations, vehicleConnectorTypes]
   );
+  const visibleStations = useMemo(
+    () => stationTab === "compatible" && canCheckCompatibility
+      ? compatibleStations
+      : stations,
+    [canCheckCompatibility, compatibleStations, stationTab, stations]
+  );
+  const unmappableCount = visibleStations.filter((station) =>
+    !hasValidCoordinates(station.latitude, station.longitude)
+  ).length;
+  const activeFilterCount = [
+    filters.connectorType?.some((type) => type !== "All Types"),
+    filters.minPower != null,
+    filters.maxDistance != null,
+  ].filter(Boolean).length;
+
+  useEffect(() => {
+    if (!canCheckCompatibility) setStationTab("all");
+  }, [canCheckCompatibility]);
+
+  useEffect(() => {
+    if (!stationDataReady || loading || stationError) return;
+    if (selectedStation && !visibleStations.some((station) => station.id === selectedStation.id)) {
+      setSelectedStation(null);
+      setRoutePreview(null);
+    }
+  }, [selectedStation, visibleStations, setSelectedStation, stationDataReady, loading, stationError]);
 
   // Prepare markers for MapComponent
-  const mapMarkers = stations.map((station) => ({
-    id: station.id,
-    position: { lat: station.latitude, lng: station.longitude },
-    title: station.name,
-    icon: getStationIcon(
-      station.connectors.filter((c) => c.status === "available").length,
-      station.connectors.length
-    ),
-    onClick: () => handleStationClick(station),
-  }));
+  const mapMarkers = useMemo<StationMapMarker[]>(() => visibleStations
+    .filter((station) => hasValidCoordinates(station.latitude, station.longitude))
+    .map((station) => ({
+      id: station.id,
+      position: { lat: station.latitude, lng: station.longitude },
+      title: station.name,
+      description: station.address,
+      selected: selectedStation?.id === station.id,
+      onClick: () => handleStationClick(station),
+    })), [handleStationClick, selectedStation?.id, visibleStations]);
 
-  if (!isLoaded) {
-    return (
-      <div className="min-h-screen bg-white flex items-center justify-center">
-        <div className="flex flex-col items-center gap-3">
-          <Loader2 className="h-8 w-8 text-gray-400 animate-spin" />
-          <div className="text-gray-500">Loading maps...</div>
-        </div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!map) return;
+    const locations = visibleStations
+      .filter((station) => hasValidCoordinates(station.latitude, station.longitude))
+      .map((station) => ({ latitude: station.latitude, longitude: station.longitude }));
+    const key = locations.map(({ latitude, longitude }) => `${latitude},${longitude}`).sort().join("|");
+    if (lastFit.current?.map === map && lastFit.current.key === key) return;
+    lastFit.current = { map, key };
+    if (locations.length > 0) map.fitCoordinates(locations);
+  }, [map, visibleStations]);
 
-  return (
-    <div className="min-h-screen bg-white">
-      {/* Header */}
-      <div className="border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-6 py-8">
-          <div className="flex items-center space-x-3">
-            <MapPin className="h-6 w-6 text-gray-400" />
-            <h1 className="text-2xl font-light text-gray-900">
-              Charging Stations
-            </h1>
-          </div>
-          <p className="text-gray-500 font-light mt-2">
-            Find nearby charging points with real-time availability
-          </p>
+  useEffect(() => {
+    if (!map || !routePreview?.route || routePreview.route.path.length < 2) return;
+    map.fitCoordinates(routePreview.route.path, 72);
+  }, [map, routePreview?.route]);
 
-          {/* Location Error Alert */}
-          {locationError && (
-            <div className="mt-4 p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-              <p className="text-sm text-yellow-800">
-                <strong>Location access:</strong> {locationError}
-              </p>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={initializeLocation}
-                className="mt-2 border-yellow-300 text-yellow-800 hover:bg-yellow-100"
-              >
-                Try Again
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
+  useEffect(() => {
+    const refit = () => {
+      if (!map || manualCamera.current || selectedStation || routePreview) return;
+      requestAnimationFrame(() => map.fitCoordinates(visibleStations.filter(s=>hasValidCoordinates(s.latitude,s.longitude)).map(s=>({latitude:s.latitude,longitude:s.longitude})), 28));
+    };
+    window.addEventListener("resize",refit);
+    return () => window.removeEventListener("resize",refit);
+  }, [map, selectedStation, routePreview, visibleStations]);
 
-      <div className="max-w-7xl mx-auto px-6 py-8">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Search and Filters */}
-          <div className="lg:col-span-1">
-            <div className="space-y-6">
-              {/* Search */}
-              <div>
-                <Label
-                  htmlFor="search"
-                  className="text-sm font-medium text-gray-700"
-                >
-                  Search Location
-                </Label>
-                <div className="flex space-x-2 mt-2">
-                  <Input
-                    id="search"
-                    placeholder="Enter address or city"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    className="border-gray-200 focus:border-gray-400"
-                  />
-                  <Button
-                    onClick={handleSearch}
-                    disabled={loading}
-                    className="bg-gray-900 hover:bg-gray-800 text-white px-4"
-                  >
-                    <Search className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-
-              {/* Filters */}
-              <div className="space-y-6">
-                {renderSelectField(
-                  "Connector Type",
-                  CONNECTOR_TYPES,
-                  (value) => handleFilterChange("connectorType", [value]),
-                  "All connector types"
-                )}
-
-                {renderSelectField(
-                  "Min Power (kW)",
-                  POWER_LEVELS,
-                  (value) => handleFilterChange("minPower", parseInt(value)),
-                  "Any power level"
-                )}
-
-                {renderSelectField(
-                  "Max Distance",
-                  DISTANCES,
-                  (value) => handleFilterChange("maxDistance", parseInt(value)),
-                  "Any distance"
-                )}
-
-                <Button
-                  onClick={handleSearch}
-                  className="w-full bg-gray-900 hover:bg-gray-800 text-white"
-                  disabled={loading}
-                >
-                  {loading ? (
-                    <>
-                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                      Searching...
-                    </>
-                  ) : (
-                    "Apply Filters"
-                  )}
-                </Button>
-              </div>
-            </div>
-          </div>
-
-          {/* Map and Details */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Map */}
-            <div>
-              <h3 className="text-sm font-medium text-gray-700 mb-4">
-                Map View
-              </h3>
-              {locationLoading ? (
-                <div className="h-96 w-full rounded-lg border border-gray-200 flex items-center justify-center bg-gray-50">
-                  <div className="flex flex-col items-center gap-3">
-                    <Loader2 className="h-8 w-8 text-gray-400 animate-spin" />
-                    <p className="text-gray-500">Getting your location...</p>
-                  </div>
-                </div>
-              ) : userLocation ? (
-                <>
-                  <MapComponent
-                    center={{
-                      lat: userLocation.latitude,
-                      lng: userLocation.longitude,
-                    }}
-                    zoom={12}
-                    markers={mapMarkers}
-                    directions={directions}
-                    onMapLoad={(
-                      mapInstance: SetStateAction<google.maps.Map | null>
-                    ) => setMap(mapInstance)}
-                  />
-
-                  {/* Station List */}
-                  <div className="mt-4">
-                    <h3 className="text-sm font-medium text-gray-700 mb-4">
-                      Nearby Stations ({stations.length})
-                    </h3>
-                    <div className="space-y-3 max-h-96 overflow-y-auto">
-                      {stations.length === 0 ? (
-                        <div className="text-center py-8 text-gray-500">
-                          No stations found nearby
-                        </div>
-                      ) : (
-                        stations.map((station) =>
-                          renderStationInfo(
-                            station,
-                            selectedStation?.id === station.id
-                          )
-                        )
-                      )}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="h-96 w-full rounded-lg border border-gray-200 flex items-center justify-center bg-gray-50">
-                  <div className="text-center">
-                    <p className="text-gray-500 mb-3">
-                      Unable to load location
-                    </p>
-                    <Button
-                      onClick={initializeLocation}
-                      variant="outline"
-                      className="border-gray-300"
-                    >
-                      Retry
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Selected Station Details */}
-            {selectedStation && (
-              <div className="border border-gray-200 rounded-lg p-6">
-                <div className="flex items-center justify-between mb-6">
-                  <div>
-                    <h3 className="text-lg font-medium text-gray-900">
-                      {selectedStation.name}
-                    </h3>
-                    <p className="text-sm text-gray-500 mt-1">
-                      {selectedStation.address}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <div className="flex items-center space-x-1 mb-1">
-                      <Star className="h-4 w-4 text-gray-400" />
-                      <span className="text-sm font-medium">
-                        {selectedStation.rating}
-                      </span>
-                    </div>
-                    <span className="text-sm text-gray-500">
-                      {selectedStation.availability.availableConnectors}/
-                      {selectedStation.availability.totalConnectors} Available
-                    </span>
-                  </div>
-                </div>
-
-                <Tabs defaultValue="overview" className="w-full">
-                  <TabsList className="grid w-full grid-cols-3 bg-gray-50">
-                    <TabsTrigger
-                      value="overview"
-                      className="data-[state=active]:bg-white"
-                    >
-                      Overview
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="connectors"
-                      className="data-[state=active]:bg-white"
-                    >
-                      Connectors
-                    </TabsTrigger>
-                    <TabsTrigger
-                      value="amenities"
-                      className="data-[state=active]:bg-white"
-                    >
-                      Amenities
-                    </TabsTrigger>
-                  </TabsList>
-
-                  <TabsContent value="overview" className="mt-6 space-y-4">
-                    <div className="grid grid-cols-2 gap-6">
-                      <div className="flex items-center space-x-3">
-                        <DollarSign className="h-5 w-5 text-gray-400" />
-                        <div>
-                          <p className="text-sm font-medium text-gray-700">
-                            Price
-                          </p>
-                          <p className="text-lg font-light text-gray-900">
-                            ${selectedStation.pricing.basePrice.toFixed(2)}/kWh
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-3">
-                        <Star className="h-5 w-5 text-gray-400" />
-                        <div>
-                          <p className="text-sm font-medium text-gray-700">
-                            Rating
-                          </p>
-                          <p className="text-lg font-light text-gray-900">
-                            {selectedStation.rating}/5
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-
-                    {userLocation && (
-                      <div className="flex items-center space-x-3">
-                        <Navigation className="h-5 w-5 text-gray-400" />
-                        <span className="text-sm text-gray-700">
-                          Distance: {getDistance(selectedStation)?.toFixed(1)}{" "}
-                          miles
-                        </span>
-                      </div>
-                    )}
-                  </TabsContent>
-
-                  <TabsContent value="connectors" className="mt-6 space-y-3">
-                    {selectedStation.connectors.map((connector) => (
-                      <div
-                        key={connector.id}
-                        className="flex items-center justify-between p-4 border border-gray-200 rounded-lg"
-                      >
-                        <div>
-                          <p className="font-medium text-gray-900">
-                            {connector.type}
-                          </p>
-                          <p className="text-sm text-gray-500">
-                            {connector.power} kW
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <span
-                            className={`px-3 py-1 text-xs rounded-full border ${
-                              connector.status === "available"
-                                ? "bg-green-50 text-green-700 border-green-200"
-                                : "bg-gray-50 text-gray-600 border-gray-200"
-                            }`}
-                          >
-                            {connector.status.replace("_", " ")}
-                          </span>
-                          <p className="text-sm text-gray-500 mt-1">
-                            ${connector.pricePerKwh.toFixed(2)}/kWh
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                  </TabsContent>
-
-                  <TabsContent value="amenities" className="mt-6">
-                    <div className="flex flex-wrap gap-2">
-                      {selectedStation.amenities.map((amenity) => (
-                        <span
-                          key={amenity}
-                          className="px-3 py-1 text-xs rounded-full border border-gray-200 text-gray-600"
-                        >
-                          {amenity}
-                        </span>
-                      ))}
-                    </div>
-                  </TabsContent>
-                </Tabs>
-
-                <div className="mt-6 flex space-x-3">
-                  <Button
-                    className="flex-1 bg-gray-900 hover:bg-gray-800 text-white"
-                    onClick={() => {
-                      if (selectedStation && userLocation) {
-                        if (!directions) {
-                          calculateDirections(userLocation, selectedStation);
-                        }
-                        // Also open in Google Maps
-                        const url = `https://www.google.com/maps/dir/?api=1&origin=${userLocation.latitude},${userLocation.longitude}&destination=${selectedStation.latitude},${selectedStation.longitude}&travelmode=driving`;
-                        window.open(url, "_blank");
-                      }
-                    }}
-                  >
-                    <Navigation className="h-4 w-4 mr-2" />
-                    Get Directions
-                  </Button>
-                  <Button variant="outline" className="flex-1 border-gray-200">
-                    <Zap className="h-4 w-4 mr-2" />
-                    Start Charging
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-    </div>
+  const firstStationWithCoordinates = visibleStations.find((station) =>
+    hasValidCoordinates(station.latitude, station.longitude)
   );
+  const validUserLocation = userLocation && hasValidCoordinates(
+    userLocation.latitude,
+    userLocation.longitude
+  ) ? userLocation : null;
+  const mapCenter = validUserLocation ?? (firstStationWithCoordinates
+    ? { latitude: firstStationWithCoordinates.latitude, longitude: firstStationWithCoordinates.longitude }
+    : null);
+
+  useEffect(() => {
+    const element = homeRef.current;
+    if (!element) return;
+    const sheet = element.querySelector(".context-sheet");
+    if (!sheet) return;
+    const observer = new ResizeObserver(() => element.style.setProperty("--sheet-height", sheet.getBoundingClientRect().height + "px"));
+    observer.observe(sheet);
+    sheetHeight.current = observer;
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!navigationSession.restoreId || loading || !configuredStations.length) return;
+    const station = configuredStations.find(s => s.id === navigationSession.restoreId);
+    if (station) navigationSession.selectStation(station);
+    else setRestorationError(true);
+  }, [configuredStations, loading, navigationSession]);
+  useEffect(() => {
+    const preview = location.state?.showRoutePreview && navigationSession.plan ? {station:navigationSession.plan.station,route:navigationSession.plan.route,origin:navigationSession.plan.route.origin} : null;
+    if (preview) { setRoutePreview({ ...preview, status: "ready", error: null }); setSheetPosition("full"); navigate("/dashboard/home", { replace: true, state: null }); }
+  }, [location.state, navigate, navigationSession.plan]);
+  const closeSelection = () => { ++routeRequest.current; setRoutePreview(null); navigationSession.clearPlan(); setSelectedStation(null); setSheetPosition("partial"); };
+  const demoPreview = () => {
+    if (!selectedStation || !validUserLocation) return;
+    const route = createDemoRoute(validUserLocation, {latitude:selectedStation.latitude,longitude:selectedStation.longitude});
+    setRoutePreview({station:selectedStation,status:"ready",origin:validUserLocation,route,error:null});
+  };
+  return <div className="mobility-home" ref={homeRef}>
+    <div className="home-map"><MapSurface center={mapCenter} followCenter={false} markers={mapMarkers} routePath={routePreview?.route?.path} userLocation={validUserLocation} onMapLoad={setMap} onMapInteractionStart={()=>{manualCamera.current=true}} /></div>
+    <form className="home-search" onSubmit={e => {e.preventDefault();void handleSearch();}}>
+      <Search aria-hidden="true" /><Input id="station-location-search" aria-label="Search location" placeholder="Where to charge?" value={searchQuery} onChange={e=>setSearchQuery(e.target.value)} />
+      <Button type="submit" size="icon" variant="ghost" aria-label="Search stations" disabled={loading}><Navigation aria-hidden="true" /></Button>
+      <Popover open={filtersOpen} onOpenChange={open=>{if(open){setFilterDraft(filters);setCompatibilityDraft(stationTab==="compatible")}setFiltersOpen(open)}}>
+        <PopoverTrigger asChild><Button type="button" variant="secondary" size="icon" aria-label="Filters"><Filter aria-hidden="true" />{activeFilterCount>0&&<span className="filter-count">{activeFilterCount}</span>}</Button></PopoverTrigger>
+        <PopoverContent align="end" className="w-[min(340px,calc(100vw-32px))] space-y-4"><h2 className="text-xl font-bold">Filters</h2>
+          {renderSelectField("Connector type","station-connector-filter",CONNECTOR_TYPES,v=>handleFilterChange("connectorType",v),"Any connector",filterDraft.connectorType?.[0]??"All Types")}
+          {renderSelectField("Minimum power","station-power-filter",POWER_LEVELS,v=>handleFilterChange("minPower",v),"Any power",String(filterDraft.minPower??0))}
+          {renderSelectField("Maximum distance","station-distance-filter",DISTANCES,v=>handleFilterChange("maxDistance",v),"Any distance",filterDraft.maxDistance?.toString())}
+          <label className="flex min-h-11 items-center gap-2"><input type="checkbox" disabled={!canCheckCompatibility} checked={compatibilityDraft&&canCheckCompatibility} onChange={e=>setCompatibilityDraft(e.target.checked)} />Compatible with my vehicle</label>
+          {!canCheckCompatibility&&<p className="text-sm text-muted-foreground">Your vehicle’s connectors are unknown.</p>}
+          <div className="flex justify-between"><Button variant="ghost" type="button" onClick={()=>void clearFilters()}>Clear</Button><Button type="button" disabled={loading} onClick={()=>void applyFilters()}>Apply filters</Button></div>
+        </PopoverContent>
+      </Popover>
+      <Link to="/dashboard/account" className="home-account" aria-label="Account and settings"><UserRound aria-hidden="true" /></Link>
+    </form>
+    <Button className="home-recenter" size="icon" variant="secondary" aria-label="Recenter map" onClick={()=>{if(validUserLocation){map?.panTo(validUserLocation);map?.setZoom(14)}else void initializeLocation()}}><LocateFixed /></Button>
+    <ContextSheet position={sheetPosition} onPosition={setSheetPosition}>
+      {activeSession.data&&<Link className="journey-return" to="/dashboard/charging">View active session <Navigation size={18} /></Link>}
+      {!activeSession.data&&navigationSession.plan&&<Link className="journey-return" to="/dashboard/navigation">Resume journey <Navigation size={18} /></Link>}
+      {restorationError&&<p className="action-error" role="alert">Your previous stop is unavailable. Choose another station.</p>}
+      {routePreview ? <RoutePreviewPanel station={routePreview.station} status={routePreview.status} route={routePreview.route} error={routePreview.error}
+        onClose={()=>{++routeRequest.current;setRoutePreview(null)}} onRetryLocation={()=>void startRoutePreview(routePreview.station)}
+        onCalculateManual={(lat,lng)=>void calculateManualRoute(lat,lng)} onRetryRoute={()=>routePreview.origin&&void calculateRoutePreview(routePreview.station,routePreview.origin)}
+        onUseDemoRoute={useDemoRoute} canUseDemoRoute={import.meta.env.DEV&&Boolean(routePreview.origin)} onStartNavigation={startNavigation} onSelectAlternative={selectRouteAlternative} />
+      : selectedStation ? <div className="station-selection">
+        <Button size="sm" variant="ghost" onClick={closeSelection}><ArrowLeft />Back</Button>
+        <div className="station-heading"><span className="station-glyph"><PlugZap /></span><div><StatusLabel>{selectedStation.listingStatus==="demonstration"?"Demo":"Unverified"}</StatusLabel><h1>{selectedStation.name}</h1><p>{selectedStation.address}</p></div></div>
+        <div className="station-essentials">
+          {selectedStation.powerOutput!=null&&<div><strong>{selectedStation.powerOutput} kW</strong><span>Rated output</span></div>}
+          <div><strong>{getStationConnectorStandards(selectedStation).join(" · ")||"Unavailable"}</strong><span>Listed connectors</span></div>
+          {getDistance(selectedStation)!=null&&<div><strong>{getDistance(selectedStation)?.toFixed(1)} km</strong><span>Distance</span></div>}
+          {selectedStation.pricing&&<div><strong>{selectedStation.pricing.currency} {selectedStation.pricing.basePrice}/kWh</strong><span>Listed tariff</span></div>}
+        </div>
+        <p className="station-compatibility">{getCompatibility(selectedStation)==="compatible"?"Connector match":getCompatibility(selectedStation)==="incompatible"?"No known connector match":"Compatibility unavailable"}</p>
+        <details><summary>Station details</summary><p>Live operating status unavailable.</p>{selectedStation.listingStatus==="demonstration"&&<p>Fictional station. Live directions are disabled.</p>}<p>{selectedStation.amenities?.join(" · ")}</p></details>
+        <div className="stack">
+        <Button disabled={selectedStation.listingStatus==="demonstration"||!hasValidCoordinates(selectedStation.latitude,selectedStation.longitude)} onClick={()=>void startRoutePreview(selectedStation)}>{selectedStation.listingStatus==="demonstration"?"Live directions unavailable":"Preview route"}</Button>
+        <Button variant={selectedStation.listingStatus==="demonstration"?"default":"secondary"} onClick={()=>navigate(`/dashboard/charging?station=${encodeURIComponent(selectedStation.id)}`)}>Start session</Button>
+        {import.meta.env.DEV&&selectedStation.listingStatus==="demonstration"&&<Button variant="ghost" disabled={!validUserLocation} onClick={demoPreview}>Explore demo navigation</Button>}
+        </div></div>
+      : <><div className="station-list-title"><h1>Charging stations</h1><span>{visibleStations.length}</span></div>
+        {locationError&&<p className="location-message" role="status">Location unavailable. Distances are hidden. <button onClick={()=>void initializeLocation()}>Retry location</button></p>}
+        {stationError&&<div className="action-error" role="alert">{stationError}<Button size="sm" variant="ghost" onClick={()=>void loadCompanyStations()}>Retry</Button></div>}
+        {loading?<p role="status"><Loader2 className="animate-spin" />Finding stations…</p>:!visibleStations.length?<div className="empty-stations"><p>No stations found</p><Button variant="secondary" onClick={()=>void clearFilters()}>Clear filters</Button></div>:<div className="home-stations">{visibleStations.map(s=><button key={s.id} className="home-station-row" onClick={()=>handleStationClick(s)}>
+          <span className="station-glyph"><PlugZap aria-hidden="true" /></span><span className="station-row-copy"><strong>{s.name}</strong><small>{s.address}</small><span>{s.powerOutput!=null?s.powerOutput+" kW · ":""}{getStationConnectorStandards(s).join(" / ")||"Connectors unavailable"}{getDistance(s)!=null?" · "+getDistance(s)?.toFixed(1)+" km":""}</span></span>
+          <StatusLabel>{s.listingStatus==="demonstration"?"Demo":"Unverified"}</StatusLabel></button>)}</div>}
+        {unmappableCount>0&&<p className="caption">{unmappableCount} station locations unavailable on map.</p>}
+      </>}
+    </ContextSheet>
+  </div>;
 }

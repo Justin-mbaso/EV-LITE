@@ -19,41 +19,41 @@ export function NavigationButton({
       <div>
         <button
           onClick={item.onToggle}
-          className={`w-full flex items-center justify-between px-3 py-3 text-sm font-light rounded-lg transition-colors ${
+          className={`w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ev-green ${
             isActive
-              ? "bg-gray-50 text-gray-900"
-              : "text-gray-600 hover:bg-gray-50 hover:text-gray-900"
+              ? "bg-emerald-50 text-emerald-900"
+              : "text-slate-600 hover:bg-slate-100 hover:text-ev-navy"
           }`}
         >
           <div className="flex items-center space-x-3">
-            <item.icon className="w-4 h-4 text-gray-400" />
+            <item.icon className="size-4 text-current" />
             <span>{item.label}</span>
             {item.count && (
-              <span className="text-xs text-gray-400">({item.count})</span>
+              <span className="text-xs text-slate-400">({item.count})</span>
             )}
           </div>
           {item.expanded ? (
-            <ChevronUp className="w-4 h-4 text-gray-400" />
+            <ChevronUp className="size-4 text-slate-400" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-gray-400" />
+            <ChevronDown className="size-4 text-slate-400" />
           )}
         </button>
 
         {item.expanded && (
-          <div className="ml-6 mt-1 space-y-1">
+          <div className="ml-6 mt-1 space-y-1 border-l border-slate-200 pl-2">
             {item.children.map((child, childIndex) => (
               <button
                 key={childIndex}
                 onClick={() => onStoreSelect(child.id)}
-                className={`w-full text-left px-3 py-2 text-sm font-light rounded-lg transition-colors ${
+                className={`w-full rounded-lg px-3 py-2 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ev-green ${
                   child.active
-                    ? "bg-gray-50 text-gray-900"
-                    : "text-gray-500 hover:bg-gray-50 hover:text-gray-900"
+                    ? "bg-emerald-50 text-emerald-900"
+                    : "text-slate-500 hover:bg-slate-100 hover:text-ev-navy"
                 }`}
               >
-                <div className="font-light">{child.name}</div>
+                <div className="font-medium">{child.name}</div>
                 {child.onboarded && (
-                  <div className="text-xs text-gray-400 mt-1">
+                  <div className="mt-1 text-xs text-slate-400">
                     Onboarded: {child.onboarded}
                   </div>
                 )}
@@ -68,13 +68,14 @@ export function NavigationButton({
   return (
     <button
       onClick={() => item.href && onNavigate(item.href)}
-      className={`flex items-center space-x-3 px-3 py-3 text-sm font-light rounded-lg transition-colors w-full text-left ${
+      aria-current={isActive ? "page" : undefined}
+      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ev-green ${
         isActive
-          ? "bg-gray-200 text-gray-900"
-          : "text-gray-600 hover:bg-gray-200 hover:text-gray-900"
+          ? "bg-emerald-50 text-emerald-900"
+          : "text-slate-600 hover:bg-slate-100 hover:text-ev-navy"
       }`}
     >
-      <item.icon className="w-4 h-4 text-gray-400" />
+      <item.icon className="size-4 text-current" />
       <span>{item.label}</span>
     </button>
   );

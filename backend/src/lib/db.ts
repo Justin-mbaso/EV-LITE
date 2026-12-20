@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { colors, logger, symbols } from "./logger.js";
 
 let isConnected = false;
+let listenersRegistered = false;
 
 export async function connectToDatabase(uri?: string) {
   const mongoUri = uri || process.env.MONGODB_URI;
@@ -9,7 +10,7 @@ export async function connectToDatabase(uri?: string) {
     throw new Error("MONGODB_URI not set");
   }
 
-  if (isConnected) {
+  if (isConnected && mongoose.connection.readyState === 1) {
     return mongoose.connection;
   }
 
@@ -27,12 +28,37 @@ export async function connectToDatabase(uri?: string) {
     heartbeatFrequencyMS: 10000, // Check server status every 10 seconds
   };
 
+  const startedAt = Date.now();
+  logger.db(
+    `[db.connect] started; stage=mongoose.connect; readyState=${mongoose.connection.readyState}`
+  );
+
   try {
     await mongoose.connect(mongoUri, connectionOptions);
   } catch (error) {
+    const details =
+      error && typeof error === "object"
+        ? (error as { name?: unknown; code?: unknown })
+        : {};
+    const errorName =
+      typeof details.name === "string" && /^[A-Za-z][A-Za-z0-9]{0,63}$/.test(details.name)
+        ? details.name
+        : "UnknownError";
+    const errorCode =
+      typeof details.code === "number"
+        ? details.code
+        : typeof details.code === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(details.code)
+        ? details.code
+        : undefined;
     logger.error(
       `${symbols.error} ${colors.red("MongoDB connection failed:")}`,
-      error as any
+      {
+        stage: "mongoose.connect",
+        elapsedMs: Date.now() - startedAt,
+        readyState: mongoose.connection.readyState,
+        errorName,
+        errorCode,
+      }
     );
     throw error;
   }
@@ -48,15 +74,14 @@ export async function connectToDatabase(uri?: string) {
       db.db?.databaseName || process.env.MONGODB_DB || "default"
     )}`
   );
-  logger.db(
-    `   ${colors.gray("Host:")} ${colors.cyan((db as any).host || "unknown")}`
-  );
 
   // Listen for connection events
+  if (!listenersRegistered) {
+  listenersRegistered = true;
   db.on("error", (err) => {
     logger.error(
       `${symbols.error} ${colors.red("MongoDB connection error:")}`,
-      err
+      { errorName: err?.name, errorCode: typeof err?.code === "number" ? err.code : undefined, readyState: db.readyState }
     );
   });
 
@@ -69,6 +94,7 @@ export async function connectToDatabase(uri?: string) {
     logger.success(`${symbols.success} ${colors.green("MongoDB reconnected")}`);
     isConnected = true;
   });
+  }
 
   return mongoose.connection;
 }

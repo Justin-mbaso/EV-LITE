@@ -8,11 +8,22 @@ export interface ChargingSessionDocument extends Document {
   startTime: Date;
   endTime?: Date;
   duration: number; // minutes
-  energyDelivered: number; // kWh
-  totalCost: number; // in Naira
-  averagePower: number; // kW
-  batteryLevel: number; // percentage (0-100)
-  batteryLevelStart: number; // percentage at start
+  energyDelivered?: number | null; // kWh; only verified when metricProvenance is charger-telemetry
+  totalCost?: number | null; // Naira; only verified when metricProvenance is charger-telemetry
+  averagePower?: number | null; // kW; only verified when metricProvenance is charger-telemetry
+  batteryLevel?: number | null; // percentage (0-100), with batteryLevelSource
+  batteryLevelStart?: number | null; // Optional user report, never a prerequisite for tracking
+  vehicleId?: string;
+  vehicle?: { make: string; model: string; year: number; trim?: string };
+  connectorType?: string;
+  stationProvenance?: "verified" | "unverified" | "demonstration" | "unknown";
+  currency?: string;
+  creationIdempotencyKey?: string;
+  creationPayloadHash?: string;
+  batteryLevelStartSource?: "unknown" | "user-reported";
+  sessionMode?: "app-managed" | "charger-integrated";
+  metricProvenance?: "unverified" | "charger-telemetry";
+  batteryLevelSource?: "unknown" | "user-reported" | "charger-telemetry";
   status: "active" | "completed" | "cancelled";
   stationRating?: number; // 1-5, optional
   // Additional station details stored at session start
@@ -26,7 +37,7 @@ export interface ChargingSessionDocument extends Document {
   stationConnectorTypes?: string[]; // Available connector types at station
   stationAmenities?: string[]; // Amenities available at station
   stationOperatingHours?: string; // Operating hours
-  stationIsCompanyStation?: boolean; // Whether it's an EvLiter company station
+  stationIsCompanyStation?: boolean; // Legacy station-ownership flag
   stationRealtimeAvailability?: string; // Availability at session start
   createdAt: Date;
   updatedAt: Date;
@@ -41,11 +52,25 @@ const ChargingSessionSchema = new Schema<ChargingSessionDocument>(
     startTime: { type: Date, required: true, default: Date.now },
     endTime: { type: Date },
     duration: { type: Number, default: 0 }, // minutes
-    energyDelivered: { type: Number, default: 0 }, // kWh
-    totalCost: { type: Number, default: 0 }, // Naira
-    averagePower: { type: Number, default: 0 }, // kW
-    batteryLevel: { type: Number, required: true, min: 0, max: 100 },
-    batteryLevelStart: { type: Number, required: true, min: 0, max: 100 },
+    energyDelivered: { type: Number }, // kWh
+    totalCost: { type: Number }, // Naira
+    averagePower: { type: Number }, // kW
+    batteryLevel: { type: Number, min: 0, max: 100 },
+    batteryLevelStart: { type: Number, min: 0, max: 100 },
+    vehicleId: { type: String },
+    vehicle: { make: String, model: String, year: Number, trim: String },
+    connectorType: String,
+    stationProvenance: { type: String, enum: ["verified", "unverified", "demonstration", "unknown"] },
+    currency: String,
+    creationIdempotencyKey: String,
+    creationPayloadHash: String,
+    batteryLevelStartSource: { type: String, enum: ["unknown", "user-reported"] },
+    sessionMode: { type: String, enum: ["app-managed", "charger-integrated"] },
+    metricProvenance: { type: String, enum: ["unverified", "charger-telemetry"] },
+    batteryLevelSource: {
+      type: String,
+      enum: ["unknown", "user-reported", "charger-telemetry"],
+    },
     status: {
       type: String,
       enum: ["active", "completed", "cancelled"],
@@ -64,15 +89,18 @@ const ChargingSessionSchema = new Schema<ChargingSessionDocument>(
     stationConnectorTypes: { type: [String] }, // Available connector types
     stationAmenities: { type: [String] }, // Amenities available
     stationOperatingHours: { type: String }, // Operating hours
-    stationIsCompanyStation: { type: Boolean }, // Whether it's an EvLiter company station
+    stationIsCompanyStation: { type: Boolean }, // Legacy station-ownership flag
     stationRealtimeAvailability: { type: String }, // Availability at session start
   },
-  { timestamps: true }
+  { timestamps: true, autoIndex: false }
 );
 
 // Compound index for efficient queries
 ChargingSessionSchema.index({ userId: 1, status: 1 });
 ChargingSessionSchema.index({ userId: 1, startTime: -1 });
+// Provision only after the explicit isolated-data review. Never sync/drop indexes on startup.
+ChargingSessionSchema.index({ userId: 1, status: 1 }, { name: "one_active_session_per_user", unique: true, partialFilterExpression: { status: "active" } });
+ChargingSessionSchema.index({ userId: 1, creationIdempotencyKey: 1 }, { name: "session_creation_key", unique: true, partialFilterExpression: { creationIdempotencyKey: { $type: "string" } } });
 
 export const ChargingSession: Model<ChargingSessionDocument> =
   mongoose.models.ChargingSession ||

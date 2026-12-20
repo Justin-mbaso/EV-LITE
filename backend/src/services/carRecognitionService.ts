@@ -1,8 +1,10 @@
 import { createOpenAIClient } from "../lib/openaiClient.js";
+import { nanoid } from "nanoid";
 import { z } from "zod";
 import fs from "fs";
 import path from "path";
 import { connectToDatabase } from "../lib/db.js";
+import { GENERATED_VEHICLE_IMAGES_DIRECTORY } from "../lib/generatedVehicleImages.js";
 import { CarRecognition } from "../models/CarRecognition.js";
 import {
   carRecognitionResultSchema,
@@ -79,6 +81,39 @@ async function parseJsonResponse(text: string): Promise<CarRecognitionResult> {
   return parsed;
 }
 
+type ImageGenerationFailureStage =
+  | "API request"
+  | "response decoding"
+  | "directory creation"
+  | "file writing";
+
+function sanitizeImageErrorDetail(value: unknown): string | undefined {
+  if (typeof value !== "string") {
+    return undefined;
+  }
+
+  return value
+    .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
+    .replace(
+      /\b(authorization|x-api-key|api[-_ ]?key)\b["']?\s*[:=]\s*["']?(?:bearer\s+)?[^\s,"';}]+/gi,
+      "$1=[REDACTED]"
+    )
+    .replace(/\b(?:sk|rk|sess)-[A-Za-z0-9_-]{8,}\b/gi, "[REDACTED]")
+    .replace(
+      /data:[^;,\s]+;base64,[A-Za-z0-9+/_=-]+/gi,
+      "[REDACTED_IMAGE_DATA]"
+    )
+    .replace(
+      /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]{10,})?\b/g,
+      "[REDACTED_TOKEN]"
+    )
+    .replace(/[A-Za-z0-9+/_-]{128,}={0,2}/g, "[REDACTED_DATA]")
+    .replace(/\b[A-Za-z]:\\[^\s"'`]+/g, "[REDACTED_PATH]")
+    .replace(/\/(?:Users|home)\/[^\s"'`]+/g, "[REDACTED_PATH]")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, 500);
+}
+
 /**
  * Generate a representative image of the car using the OpenAI Images API.
  * @param car - The car details (make, model, year)
@@ -89,25 +124,27 @@ export async function generateCarImage(
   car: Pick<CarSpec, "make" | "model" | "year">,
   outputDir?: string
 ): Promise<string> {
-  const client = createOpenAIClient();
-
-  const prompt = `A high-resolution photograph of a ${car.year} ${car.make} ${car.model}, studio lighting, realistic, professional car photo.`;
+  let failureStage: ImageGenerationFailureStage = "API request";
 
   try {
-    // Try with gpt-image-1 (doesn't support response_format parameter)
+    const client = createOpenAIClient();
+    const prompt = `A high-resolution photograph of a ${car.year} ${car.make} ${car.model}, studio lighting, realistic, professional car photo.`;
+
     const result = await client.images.generate({
-      model: "dall-e-3",
+      model: "gpt-image-2.5-sunburst",
       prompt,
-      response_format: "b64_json",
+      output_format: "png",
       size: "1024x1024",
     });
+
+    failureStage = "response decoding";
 
     // Extract base64 image data
     if (!result.data || !result.data[0]) {
       throw new Error("Failed to generate image: no data returned");
     }
 
-    // gpt-image-1 always returns b64_json
+    // GPT Image models return base64-encoded image data by default.
     const image_base64 = result.data[0].b64_json;
     if (!image_base64) {
       throw new Error("Failed to generate image: no base64 data returned");
@@ -116,30 +153,54 @@ export async function generateCarImage(
     // Convert base64 to Buffer
     const image_bytes = Buffer.from(image_base64, "base64");
 
+    failureStage = "directory creation";
+
     // Generate filename from car details
     const sanitizedMake = car.make.replace(/[^a-zA-Z0-9]/g, "_");
     const sanitizedModel = car.model.replace(/[^a-zA-Z0-9]/g, "_");
-    const filename = `${sanitizedMake}_${sanitizedModel}_${car.year}.png`;
-    const filepath = outputDir ? path.join(outputDir, filename) : filename;
+    const filename = `${sanitizedMake}_${sanitizedModel}_${car.year}_${nanoid()}.png`;
+    const imageDirectory = outputDir || GENERATED_VEHICLE_IMAGES_DIRECTORY;
+    const filepath = path.join(imageDirectory, filename);
 
     // Save the image to a file
+    fs.mkdirSync(imageDirectory, { recursive: true });
+
+    failureStage = "file writing";
     fs.writeFileSync(filepath, image_bytes);
 
-    return filepath;
+    return outputDir ? filepath : filename;
   } catch (error: any) {
-    // Enhanced error logging
-    const errorMessage = error?.message || "Unknown error";
-    const errorStatus = error?.status || error?.response?.status;
-    const errorBody = error?.response?.data || error?.body;
+    const errorDetails =
+      error?.error ??
+      error?.response?.data?.error ??
+      error?.response?.data ??
+      error?.body?.error ??
+      error?.body;
+    const status =
+      typeof error?.status === "number"
+        ? error.status
+        : typeof error?.response?.status === "number"
+        ? error.response.status
+        : undefined;
+    const code = sanitizeImageErrorDetail(
+      errorDetails?.code ?? error?.code
+    );
+    const type = sanitizeImageErrorDetail(
+      errorDetails?.type ?? error?.type ?? error?.name
+    );
+    const message =
+      sanitizeImageErrorDetail(errorDetails?.message ?? error?.message) ??
+      "Unknown error";
 
     console.error("Image generation error:", {
-      message: errorMessage,
-      status: errorStatus,
-      body: errorBody,
-      car: `${car.year} ${car.make} ${car.model}`,
+      stage: failureStage,
+      status,
+      code,
+      type,
+      message,
     });
 
-    throw new Error(`Image generation failed: ${errorMessage}`);
+    throw new Error(`Image generation failed during ${failureStage}: ${message}`);
   }
 }
 

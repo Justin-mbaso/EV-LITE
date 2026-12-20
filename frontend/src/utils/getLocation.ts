@@ -167,7 +167,7 @@ export function watchUserLocation(
  * @param lon1 - Longitude of the first point
  * @param lat2 - Latitude of the second point
  * @param lon2 - Longitude of the second point
- * @returns Distance in miles
+ * @returns Distance in kilometres
  */
 export function calculateDistance(
   lat1: number,
@@ -175,7 +175,7 @@ export function calculateDistance(
   lat2: number,
   lon2: number
 ): number {
-  const R = 3959; // Earth's radius in miles
+  const R = 6371; // Earth's radius in kilometres
   const dLat = toRadians(lat2 - lat1);
   const dLon = toRadians(lon2 - lon1);
 

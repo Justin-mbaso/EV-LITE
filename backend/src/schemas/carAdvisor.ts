@@ -112,7 +112,7 @@ export const recommendationResultSchema = z.object({
   carInsights: z.object({
     efficiency: z.string().optional(),
     rangeAnxietyLevel: z.string(),
-    suitabilityScore: z.number().min(0).max(10),
+    suitabilityScore: z.number().min(0).max(10).optional(),
     considerations: z.array(z.string()),
   }),
   confidence: z.number().min(0).max(1),

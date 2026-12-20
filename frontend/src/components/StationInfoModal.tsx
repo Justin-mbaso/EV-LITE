@@ -12,7 +12,6 @@ import {
   Zap,
   Star,
   DollarSign,
-  Battery,
   CheckCircle,
 } from "lucide-react";
 import { formatOperatingHours } from "@/utils/charging";
@@ -35,21 +34,14 @@ export function StationInfoModal({
   const partialStation =
     station && !isFullStation ? (station as ChargingSession["station"]) : null;
 
-  const availableConnectors = fullStation
-    ? fullStation.connectors.filter((c) => c.status === "available").length
-    : 0;
-  const totalConnectors = fullStation ? fullStation.connectors.length : 0;
-  const maxPower = fullStation
-    ? Math.max(...fullStation.connectors.map((c) => c.power))
-    : partialStation?.powerOutput || 0;
-  const basePrice = fullStation
-    ? fullStation.pricing.basePrice
-    : partialStation?.pricePerKWh || 0;
+  const maxPower = fullStation?.powerOutput ?? partialStation?.powerOutput;
+  const basePrice = fullStation?.pricing?.basePrice ?? partialStation?.pricePerKWh;
+  const priceCurrency = fullStation?.pricing?.currency ?? "NGN";
   const rating = fullStation ? fullStation.rating : undefined;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto rounded-3xl border border-slate-200 bg-white shadow-2xl">
         {!station ? (
           <div className="p-6 text-center">
             <p className="text-gray-600">Station information not available</p>
@@ -57,39 +49,47 @@ export function StationInfoModal({
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle className="text-2xl font-semibold text-gray-900">
+              <DialogTitle className="text-2xl font-bold tracking-tight text-ev-navy">
                 {station.name}
               </DialogTitle>
-              <DialogDescription className="flex items-start gap-2 mt-2">
-                <MapPin className="h-4 w-4 text-gray-400 shrink-0 mt-0.5" />
-                <span className="text-sm text-gray-600">{station.address}</span>
-              </DialogDescription>
+              {station.address && (
+                <DialogDescription className="flex items-start gap-2 mt-2">
+                  <MapPin className="h-4 w-4 text-gray-400 shrink-0 mt-0.5" />
+                  <span className="text-sm text-gray-600">
+                    {station.address}
+                  </span>
+                </DialogDescription>
+              )}
             </DialogHeader>
+            {fullStation?.listingStatus === "demonstration" && (
+              <p className="text-sm text-amber-800">Demonstration listing. Station location, capabilities, prices and operation have not been verified.</p>
+            )}
 
             <div className="space-y-6 mt-4">
               {/* Key Metrics */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                  <div className="flex items-center gap-2 mb-1">
-                    <Battery className="h-4 w-4 text-gray-400" />
-                    <p className="text-xs text-gray-500">Availability</p>
+                {fullStation && (
+                  <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                    <p className="text-xs text-gray-500">Live availability</p>
+                    <p className="text-sm font-medium text-gray-700">
+                      Not reported
+                    </p>
                   </div>
-                  <p className="text-lg font-semibold text-gray-900">
-                    {availableConnectors}/{totalConnectors}
-                  </p>
-                </div>
-                <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                  <div className="flex items-center gap-2 mb-1">
-                    <DollarSign className="h-4 w-4 text-gray-400" />
-                    <p className="text-xs text-gray-500">Price</p>
+                )}
+                {basePrice !== undefined && (
+                  <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                    <div className="flex items-center gap-2 mb-1">
+                      <DollarSign className="h-4 w-4 text-gray-400" />
+                      <p className="text-xs text-gray-500">Listed price</p>
+                    </div>
+                    <p className="text-lg font-semibold text-gray-900">
+                      {priceCurrency} {basePrice.toFixed(2)}
+                      <span className="text-xs font-normal text-gray-500">
+                        /kWh
+                      </span>
+                    </p>
                   </div>
-                  <p className="text-lg font-semibold text-gray-900">
-                    ${basePrice.toFixed(2)}
-                    <span className="text-xs font-normal text-gray-500">
-                      /kWh
-                    </span>
-                  </p>
-                </div>
+                )}
                 {rating !== undefined && (
                   <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
                     <div className="flex items-center gap-2 mb-1">
@@ -101,11 +101,11 @@ export function StationInfoModal({
                     </p>
                   </div>
                 )}
-                {maxPower > 0 && (
+                {maxPower !== undefined && (
                   <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
                     <div className="flex items-center gap-2 mb-1">
                       <Zap className="h-4 w-4 text-gray-400" />
-                      <p className="text-xs text-gray-500">Max Power</p>
+                      <p className="text-xs text-gray-500">Max station power</p>
                     </div>
                     <p className="text-lg font-semibold text-gray-900">
                       {maxPower} kW
@@ -115,64 +115,19 @@ export function StationInfoModal({
               </div>
 
               {/* Connectors */}
-              {fullStation &&
-                fullStation.connectors &&
-                fullStation.connectors.length > 0 && (
+              {fullStation && (fullStation.connectorTypes ?? []).length > 0 && (
                   <div>
                     <h3 className="text-sm font-semibold text-gray-900 mb-3">
-                      Available Connectors
+                      Listed Connector Types
                     </h3>
-                    <div className="space-y-2">
-                      {fullStation.connectors.map((connector) => (
-                        <div
-                          key={connector.id}
-                          className={`flex items-center justify-between p-3 border rounded-lg ${
-                            connector.status === "available"
-                              ? "border-green-200 bg-green-50"
-                              : "border-gray-200 bg-gray-50"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <div
-                              className={`h-2 w-2 rounded-full ${
-                                connector.status === "available"
-                                  ? "bg-green-500"
-                                  : "bg-gray-400"
-                              }`}
-                            />
-                            <div>
-                              <p className="text-sm font-medium text-gray-900">
-                                {connector.type}
-                              </p>
-                              <p className="text-xs text-gray-500">
-                                {connector.power} kW
-                              </p>
-                            </div>
-                          </div>
-                          <div className="text-right">
-                            <p
-                              className={`text-xs font-medium ${
-                                connector.status === "available"
-                                  ? "text-green-600"
-                                  : "text-gray-500"
-                              }`}
-                            >
-                              {connector.status === "available"
-                                ? "Available"
-                                : connector.status === "occupied"
-                                ? "Occupied"
-                                : "Out of Service"}
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              $
-                              {connector.pricePerKwh?.toFixed(2) ||
-                                basePrice.toFixed(2)}
-                              /kWh
-                            </p>
-                          </div>
-                        </div>
+                    <div className="flex flex-wrap gap-2">
+                      {(fullStation.connectorTypes ?? []).map((type) => (
+                        <span key={type} className="rounded-full border border-gray-200 px-3 py-1.5 text-xs text-gray-700">
+                          {type}
+                        </span>
                       ))}
                     </div>
+                    <p className="mt-2 text-xs text-gray-500">Live connector availability is not reported.</p>
                   </div>
                 )}
 
@@ -236,35 +191,38 @@ export function StationInfoModal({
               )}
 
               {/* Pricing Details */}
-              {fullStation && fullStation.pricing && (
+              {fullStation?.pricing?.basePrice != null && (
                 <div>
                   <h3 className="text-sm font-semibold text-gray-900 mb-3">
                     Pricing
                   </h3>
                   <div className="space-y-2">
                     <div className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                      <span className="text-sm text-gray-600">Base Price</span>
+                      <span className="text-sm text-gray-600">Listed station price</span>
                       <span className="text-sm font-medium text-gray-900">
-                        ${fullStation.pricing.basePrice.toFixed(2)}/kWh
+                        {priceCurrency}{" "}
+                        {fullStation.pricing.basePrice.toFixed(2)}/kWh
                       </span>
                     </div>
-                    {fullStation.pricing.peakPrice && (
+                    {fullStation.pricing.peakPrice != null && (
                       <div className="flex items-center justify-between p-2 bg-gray-50 rounded">
                         <span className="text-sm text-gray-600">
                           Peak Price
                         </span>
                         <span className="text-sm font-medium text-gray-900">
-                          ${fullStation.pricing.peakPrice.toFixed(2)}/kWh
+                          {priceCurrency}{" "}
+                          {fullStation.pricing.peakPrice.toFixed(2)}/kWh
                         </span>
                       </div>
                     )}
-                    {fullStation.pricing.sessionFee && (
+                    {fullStation.pricing.sessionFee != null && (
                       <div className="flex items-center justify-between p-2 bg-gray-50 rounded">
                         <span className="text-sm text-gray-600">
                           Session Fee
                         </span>
                         <span className="text-sm font-medium text-gray-900">
-                          ${fullStation.pricing.sessionFee.toFixed(2)}
+                          {priceCurrency}{" "}
+                          {fullStation.pricing.sessionFee.toFixed(2)}
                         </span>
                       </div>
                     )}
@@ -276,7 +234,7 @@ export function StationInfoModal({
               {station.distance !== undefined && (
                 <div className="flex items-center gap-2 text-sm text-gray-600">
                   <MapPin className="h-4 w-4 text-gray-400" />
-                  <span>{station.distance.toFixed(1)} miles away</span>
+                  <span>{station.distance.toFixed(1)} km away</span>
                 </div>
               )}
             </div>

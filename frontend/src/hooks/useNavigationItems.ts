@@ -1,4 +1,4 @@
-import { Car, MapPin, Brain, BarChart3, Settings, Zap } from "lucide-react";
+import { MapPin, Brain, BarChart3, Settings, Zap } from "lucide-react";
 import { useState } from "react";
 
 export interface NavigationItem {
@@ -28,7 +28,7 @@ export function useNavigationItems() {
       key: "dashboard",
     },
     {
-      icon: Car,
+      icon: Zap,
       label: "AI Car Recognition",
       href: "/dashboard/ai-car-recognition",
       key: "ai-car-recognition",

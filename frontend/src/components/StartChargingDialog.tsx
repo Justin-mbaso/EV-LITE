@@ -18,6 +18,7 @@ import {
 import { Combobox } from "@/components/ui/combobox";
 import * as chargingStationsApi from "@/services/api/modules/chargingStations";
 import type { ChargingStation, ChargingConnector } from "@/types/ev";
+import { getErrorMessage } from "@/lib/utils";
 import { MapPin, Zap, Loader2 } from "lucide-react";
 import { useEffect, useState, useMemo } from "react";
 import { useForm } from "react-hook-form";
@@ -36,6 +37,7 @@ const startChargingSchema = z.object({
 type StartChargingFormData = z.infer<typeof startChargingSchema>;
 
 interface StartChargingDialogProps {
+  initialStationId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onStartCharging: (data: {
@@ -49,8 +51,8 @@ interface StartChargingDialogProps {
       address: string;
       location: { lat: number; lng: number };
       connectorTypes: string[];
-      powerOutput: number;
-      realtimeAvailability: "Available" | "Occupied" | "Out of Service";
+      powerOutput?: number;
+      realtimeAvailability?: "Available" | "Occupied" | "Out of Service";
       isCompanyStation: boolean;
       distance?: number;
       amenities?: string[];
@@ -59,13 +61,20 @@ interface StartChargingDialogProps {
     };
   }) => Promise<void>;
   userLocation?: { latitude: number; longitude: number };
+  sessionCheckState: "checking" | "failed" | "active" | "ready";
+  onRetrySessionCheck: () => void;
+  isSessionCheckRetrying: boolean;
 }
 
 export function StartChargingDialog({
+  initialStationId,
   open,
   onOpenChange,
   onStartCharging,
   userLocation,
+  sessionCheckState,
+  onRetrySessionCheck,
+  isSessionCheckRetrying,
 }: StartChargingDialogProps) {
   const [stations, setStations] = useState<ChargingStation[]>([]);
   const [selectedStation, setSelectedStation] =
@@ -74,6 +83,7 @@ export function StartChargingDialog({
     ChargingConnector[]
   >([]);
   const [loadingStations, setLoadingStations] = useState(false);
+  const [stationLoadError, setStationLoadError] = useState(false);
   const [comboboxSearchQuery, setComboboxSearchQuery] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -89,7 +99,6 @@ export function StartChargingDialog({
     defaultValues: {
       stationId: "",
       connectorId: "",
-      batteryLevelStart: 20,
     },
   });
 
@@ -109,20 +118,24 @@ export function StartChargingDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, userLocation]);
 
+  useEffect(() => {
+    if (!open || !initialStationId || !stations.length) return;
+    const station = stations.find(s => s.id === initialStationId);
+    if (station) setValue("stationId", station.id);
+  }, [open, initialStationId, stations, setValue]);
+
   // Update available connectors when station changes
   useEffect(() => {
     if (watchedStationId && stations.length > 0) {
       const station = stations.find((s) => s.id === watchedStationId);
       if (station) {
         setSelectedStation(station);
-        const available = station.connectors.filter(
-          (c) => c.status === "available"
-        );
-        setAvailableConnectors(available);
-        // Reset connector selection if current one is not available
+        const listedTypes = station.connectors;
+        setAvailableConnectors(listedTypes);
+        // Reset the selection when the type is not listed for this station.
         if (
           watchedConnectorId &&
-          !available.find((c) => c.id === watchedConnectorId)
+          !listedTypes.find((c) => c.id === watchedConnectorId)
         ) {
           setValue("connectorId", "");
         }
@@ -135,6 +148,7 @@ export function StartChargingDialog({
 
   const loadStations = async (searchQuery?: string) => {
     setLoadingStations(true);
+    setStationLoadError(false);
     try {
       if (searchQuery && searchQuery.trim()) {
         const response = await chargingStationsApi.searchChargingStations({
@@ -144,7 +158,7 @@ export function StartChargingDialog({
             : undefined,
         });
         setStations(response.uiStations);
-      } else if (userLocation) {
+      } else if (userLocation && !initialStationId) {
         const response = await chargingStationsApi.searchChargingStations({
           location: `${userLocation.latitude},${userLocation.longitude}`,
           coordinates: {
@@ -154,11 +168,12 @@ export function StartChargingDialog({
         });
         setStations(response.uiStations);
       } else {
-        // Fallback: get company stations
+        // Fallback: get configured station listings
         const response = await chargingStationsApi.getCompanyStations();
         setStations(response.uiStations);
       }
     } catch (error) {
+      setStationLoadError(true);
       console.error("Error loading stations:", error);
     } finally {
       setLoadingStations(false);
@@ -187,7 +202,7 @@ export function StartChargingDialog({
             <span className="font-medium truncate">{station.name}</span>
             <span className="text-xs text-gray-500 truncate">
               {station.address}
-              {station.distance && ` • ${station.distance.toFixed(1)} mi away`}
+              {station.distance != null && ` • ${station.distance.toFixed(1)} km away`}
             </span>
           </div>
         </div>
@@ -199,7 +214,7 @@ export function StartChargingDialog({
             <span className="font-medium">{station.name}</span>
             <span className="text-xs text-gray-500">
               {station.address}
-              {station.distance && ` • ${station.distance.toFixed(1)} mi away`}
+              {station.distance != null && ` • ${station.distance.toFixed(1)} km away`}
             </span>
           </div>
         </div>
@@ -210,6 +225,10 @@ export function StartChargingDialog({
   const onSubmit = async (data: StartChargingFormData) => {
     try {
       setSubmitError(null);
+
+      if (sessionCheckState !== "ready") {
+        return;
+      }
 
       if (!selectedStation) {
         setSubmitError("Please select a charging station");
@@ -233,8 +252,8 @@ export function StartChargingDialog({
         address: string;
         location: { lat: number; lng: number };
         connectorTypes: string[];
-        powerOutput: number;
-        realtimeAvailability: "Available" | "Occupied" | "Out of Service";
+        powerOutput?: number;
+        realtimeAvailability?: "Available" | "Occupied" | "Out of Service";
         isCompanyStation: boolean;
         distance?: number;
         amenities?: string[];
@@ -248,24 +267,25 @@ export function StartChargingDialog({
           lat: selectedStation.latitude,
           lng: selectedStation.longitude,
         },
-        connectorTypes: selectedStation.connectors.map((c) => c.type),
-        powerOutput: Math.max(
-          ...selectedStation.connectors.map((c) => c.power)
-        ),
-        realtimeAvailability:
-          selectedStation.availability.availableConnectors > 0
-            ? ("Available" as const)
-            : ("Occupied" as const),
-        isCompanyStation: true,
+        connectorTypes:
+          selectedStation.connectorTypes ??
+          selectedStation.connectors.map((connector) => connector.id),
+        powerOutput: selectedStation.powerOutput,
+        isCompanyStation: false,
         distance: selectedStation.distance,
         amenities: selectedStation.amenities,
-        operatingHours: formatOperatingHours(selectedStation.operatingHours),
-        pricePerKWh: selectedStation.pricing.basePrice * 100, // Convert to Naira
+        operatingHours:
+          typeof selectedStation.operatingHours === "string"
+            ? selectedStation.operatingHours
+            : selectedStation.operatingHours
+              ? formatOperatingHours(selectedStation.operatingHours)
+              : undefined,
+        pricePerKWh: selectedStation.pricing?.basePrice,
       };
 
       // Validate that the connector type is available at this station
       // This is a frontend validation to help catch issues early
-      if (!stationForBackend.connectorTypes.includes(selectedConnector.type)) {
+      if (!stationForBackend.connectorTypes.includes(selectedConnector.id)) {
         setSubmitError(
           `Connector type ${selectedConnector.type} is not available at this station`
         );
@@ -274,19 +294,15 @@ export function StartChargingDialog({
 
       await onStartCharging({
         stationId: data.stationId,
-        connectorId: data.connectorId, // Keep the connector ID for tracking
-        connectorType: selectedConnector.type, // Also send the connector type for backend validation
+        connectorId: selectedConnector.id,
+        connectorType: selectedConnector.id,
         batteryLevelStart: data.batteryLevelStart,
         station: stationForBackend,
       });
       onOpenChange(false);
       reset();
     } catch (error) {
-      const errorMessage =
-        error instanceof Error
-          ? error.message
-          : "Failed to start charging session";
-      setSubmitError(errorMessage);
+      setSubmitError(getErrorMessage(error));
       console.error("Error starting charging:", error);
     }
   };
@@ -321,18 +337,44 @@ export function StartChargingDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[95vh] overflow-y-auto overflow-x-hidden bg-white sm:rounded-lg">
-        <DialogHeader className="pb-4 border-b border-gray-100">
-          <DialogTitle className="text-xl font-semibold text-gray-900">
-            Start Charging Session
+      <DialogContent className="max-h-[95vh] max-w-2xl overflow-y-auto overflow-x-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl">
+        <DialogHeader className="border-b border-slate-100 pb-4">
+          <DialogTitle className="text-xl font-bold tracking-tight text-ev-navy">
+            Create App Session
           </DialogTitle>
-          <DialogDescription className="text-sm text-gray-600 mt-1.5">
-            Select a charging station, connector, and enter your current battery
-            level to start charging.
+          <DialogDescription className="mt-1.5 text-sm text-slate-600">
+            Select a station and connector, then enter your starting battery
+            level. This records an app-managed session and does not start a
+            physical charger.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-6 pt-6">
+          {sessionCheckState !== "ready" && (
+            <div
+              role={sessionCheckState === "failed" ? "alert" : "status"}
+              className="flex flex-col items-start gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+            >
+              <p className="text-sm text-amber-900">
+                {sessionCheckState === "checking"
+                  ? "Checking whether an active session record already exists..."
+                  : sessionCheckState === "failed"
+                    ? "Active session status could not be verified. Retry before creating a record."
+                    : "An active session record already exists. End it before creating another."}
+              </p>
+              {sessionCheckState === "failed" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onRetrySessionCheck}
+                  disabled={isSessionCheckRetrying}
+                >
+                  {isSessionCheckRetrying ? "Checking..." : "Retry check"}
+                </Button>
+              )}
+            </div>
+          )}
+
           {/* Station Search and Selection */}
           <div className="space-y-3">
             <Label
@@ -342,6 +384,7 @@ export function StartChargingDialog({
               Charging Station <span className="text-red-500">*</span>
             </Label>
             <Combobox
+              id="stationId"
               options={stationOptions}
               value={watchedStationId}
               onValueChange={(value) => {
@@ -350,12 +393,34 @@ export function StartChargingDialog({
               }}
               placeholder="Search and select a charging station"
               searchPlaceholder="Search by location or station name..."
-              emptyMessage="No stations found. Try searching with a different location."
+              emptyMessage={
+                stationLoadError
+                  ? "Station results could not be loaded. Use Retry below."
+                  : "No stations found. Try searching with a different location."
+              }
               isLoading={loadingStations}
               shouldFilter={false}
               onSearchChange={setComboboxSearchQuery}
               searchValue={comboboxSearchQuery}
             />
+            {stationLoadError && (
+              <div
+                role="alert"
+                className="flex flex-col items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-3 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p className="text-sm text-red-700">
+                  Charging stations could not be loaded.
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void loadStations(comboboxSearchQuery)}
+                  disabled={loadingStations}
+                >
+                  {loadingStations ? "Loading..." : "Retry"}
+                </Button>
+              </div>
+            )}
             {errors.stationId && (
               <p className="text-sm text-red-600 mt-1.5">
                 {errors.stationId.message}
@@ -378,12 +443,11 @@ export function StartChargingDialog({
                     </p>
                   </div>
                   <div className="text-right shrink-0">
-                    <p className="text-sm font-semibold text-gray-900">
-                      ${selectedStation.pricing.basePrice.toFixed(2)}
-                      <span className="text-xs font-normal text-gray-500">
-                        /kWh
-                      </span>
-                    </p>
+                    {selectedStation.pricing?.basePrice != null && (
+                      <p className="text-sm font-semibold text-gray-900">
+                        Listed price: {selectedStation.pricing.currency} {selectedStation.pricing.basePrice.toFixed(2)}/kWh
+                      </p>
+                    )}
                     {selectedStation.rating && (
                       <p className="text-xs text-gray-600 mt-1">
                         ⭐ {selectedStation.rating.toFixed(1)}
@@ -392,19 +456,10 @@ export function StartChargingDialog({
                   </div>
                 </div>
                 <div className="flex items-center gap-4 pt-2 border-t border-gray-200 text-[12px]">
-                  <span className="text-gray-700">
-                    <span className="font-medium text-gray-900">
-                      {selectedStation.availability.availableConnectors}
-                    </span>
-                    <span className="text-gray-500">/</span>
+                  <span className="text-gray-600">Live availability not reported</span>
+                  {selectedStation.distance != null && (
                     <span className="text-gray-600">
-                      {selectedStation.availability.totalConnectors}
-                    </span>
-                    <span className="text-gray-500 ml-1">Available</span>
-                  </span>
-                  {selectedStation.distance && (
-                    <span className="text-gray-600">
-                      {selectedStation.distance.toFixed(1)} mi away
+                      {selectedStation.distance.toFixed(1)} km away
                     </span>
                   )}
                 </div>
@@ -418,7 +473,7 @@ export function StartChargingDialog({
               htmlFor="connectorId"
               className="text-sm font-medium text-gray-700"
             >
-              Connector <span className="text-red-500">*</span>
+              Connector Type for App Record <span className="text-red-500">*</span>
             </Label>
             {!selectedStation ? (
               <div className="p-4 border-2 border-dashed border-gray-200 rounded-lg text-center bg-gray-50/50">
@@ -429,7 +484,7 @@ export function StartChargingDialog({
             ) : availableConnectors.length === 0 ? (
               <div className="p-4 border-2 border-dashed border-red-200 rounded-lg text-center bg-red-50/30">
                 <p className="text-sm text-red-600 font-medium">
-                  No available connectors at this station
+                  No connector types are listed for this station
                 </p>
               </div>
             ) : (
@@ -438,7 +493,7 @@ export function StartChargingDialog({
                 onValueChange={(value) => setValue("connectorId", value)}
               >
                 <SelectTrigger id="connectorId" className="h-11">
-                  <SelectValue placeholder="Select a connector" />
+                  <SelectValue placeholder="Select a listed connector type" />
                 </SelectTrigger>
                 <SelectContent className="bg-white">
                   {availableConnectors.map((connector) => (
@@ -446,8 +501,7 @@ export function StartChargingDialog({
                       <div className="flex items-center justify-between w-full gap-4">
                         <span className="font-medium">{connector.type}</span>
                         <span className="text-xs text-gray-600">
-                          {connector.power} kW • $
-                          {connector.pricePerKwh.toFixed(2)}/kWh
+                          {connector.power != null ? connector.power + " kW station rated output" : "Power not listed"}
                         </span>
                       </div>
                     </SelectItem>
@@ -462,13 +516,20 @@ export function StartChargingDialog({
             )}
           </div>
 
+          {selectedStation && (
+            <p className="text-xs text-gray-500" role="note">
+              Listed connector types do not indicate live port availability. This creates an app-managed record and does not connect to a physical charger.
+            </p>
+          )}
+
           {/* Battery Level */}
           <div className="space-y-3">
             <Label
               htmlFor="batteryLevelStart"
               className="text-sm font-medium text-gray-700"
             >
-              Current Battery Level <span className="text-red-500">*</span>
+              Starting Battery Level (user-reported){" "}
+              <span className="text-red-500">*</span>
             </Label>
             <div className="relative">
               <Input
@@ -492,7 +553,7 @@ export function StartChargingDialog({
               </p>
             )}
             <p className="text-xs text-gray-500">
-              Enter your current battery percentage (0-100%)
+              Enter the battery percentage shown by your vehicle (0-100%).
             </p>
           </div>
 
@@ -518,6 +579,7 @@ export function StartChargingDialog({
               type="submit"
               disabled={
                 isSubmitting ||
+                sessionCheckState !== "ready" ||
                 !selectedStation ||
                 availableConnectors.length === 0
               }
@@ -526,12 +588,12 @@ export function StartChargingDialog({
               {isSubmitting ? (
                 <>
                   <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Starting...
+                  Creating record...
                 </>
               ) : (
                 <>
                   <Zap className="h-4 w-4 mr-2" />
-                  Start Charging
+                  Create App Session
                 </>
               )}
             </Button>

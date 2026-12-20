@@ -11,9 +11,10 @@ export type ChargingStationApi = {
   address: string;
   location: { lat: number; lng: number };
   connectorTypes: string[];
-  powerOutput: number;
-  realtimeAvailability: "Available" | "Occupied" | "Out of Service";
+  powerOutput?: number;
+  realtimeAvailability?: "Available" | "Occupied" | "Out of Service";
   isCompanyStation: boolean;
+  listingStatus?: "verified" | "unverified" | "demonstration";
   distance?: number; // km
   amenities?: string[];
   operatingHours?: string;
@@ -35,61 +36,66 @@ export type SearchChargingStationsResponse = {
   aiSuggestedCount: number;
 };
 
-// Mapper from API station to UI station type used by the page
+const connectorTypeMap: Record<string, ConnectorType> = {
+  Type2: "Type 2",
+  Type1: "Type 1",
+  CCS: "CCS",
+  CHAdeMO: "CHAdeMO",
+  "GB/T": "GB/T",
+  "Tesla Supercharger": "Tesla Supercharger",
+};
+
+// Map only values supplied by the API. Missing station facts remain unknown.
 function mapApiToUiStation(s: ChargingStationApi): UiChargingStation {
-  const randomTotal = Math.max(2, Math.floor(Math.random() * 8) + 2);
-  const randomAvailable = Math.max(
-    0,
-    Math.min(randomTotal, Math.floor(randomTotal * 0.6))
-  );
-  const price = Math.max(150, Math.round((s.pricePerKWh ?? 165) * 100) / 100);
-  const connectorEntries = s.connectorTypes.map((type, idx) => ({
-    id: `${s.id}-c${idx + 1}`,
-    type: type.replace("Type 2", "Type 2") as ConnectorType as ConnectorType,
-    power: Math.max(7, Math.min(150, Math.round(s.powerOutput))),
-    status: (idx < randomAvailable ? "available" : "occupied") as
-      | "available"
-      | "occupied"
-      | "out_of_order",
-    pricePerKwh: price / 100, // convert Naira-ish mock to dollars-ish mock
-  }));
+  const connectorTypes = s.connectorTypes ?? [];
+  const connectorEntries = connectorTypes.flatMap((type) => {
+    const mappedType = connectorTypeMap[type];
+    return mappedType
+      ? [
+          {
+            id: type,
+            type: mappedType,
+            power: s.powerOutput ?? null,
+            status: null,
+            pricePerKwh: s.pricePerKWh ?? null,
+          },
+        ]
+      : [];
+  });
 
   return {
     id: s.id,
     name: s.name,
+    listingStatus: s.listingStatus,
     address: s.address,
     latitude: s.location.lat,
     longitude: s.location.lng,
     connectors: connectorEntries,
-    amenities: s.amenities ?? ["WiFi", "Restroom", "Parking"],
-    pricing: { basePrice: price / 100, currency: "USD" },
-    availability: {
-      availableConnectors: randomAvailable,
-      totalConnectors: randomTotal,
-      lastUpdated: new Date().toISOString(),
-    },
-    distance: s.distance ? s.distance * 0.621371 : undefined, // km -> miles
-    rating: 4 + Math.round(Math.random() * 10) / 10, // 4.0 - 5.0
-    imageUrl: "/assets/ev-image.jpg",
-    operatingHours: {
-      monday: { open: "00:00", close: "23:59", is24Hours: true },
-      tuesday: { open: "00:00", close: "23:59", is24Hours: true },
-      wednesday: { open: "00:00", close: "23:59", is24Hours: true },
-      thursday: { open: "00:00", close: "23:59", is24Hours: true },
-      friday: { open: "00:00", close: "23:59", is24Hours: true },
-      saturday: { open: "00:00", close: "23:59", is24Hours: true },
-      sunday: { open: "00:00", close: "23:59", is24Hours: true },
-    },
+    connectorTypes,
+    amenities: s.amenities,
+    pricing:
+      s.pricePerKWh == null
+        ? undefined
+        : { basePrice: s.pricePerKWh, currency: "NGN" },
+    availability: null,
+    distance: s.distance == null ? undefined : s.distance,
+    operatingHours: s.operatingHours,
+    powerOutput: s.powerOutput,
   };
 }
 
 export async function searchChargingStations(
   params: SearchChargingStationsRequest
 ) {
+  const { coordinates, ...queryParams } = params;
   const { data } = await api.get<SearchChargingStationsResponse>(
     "/ai/charging-stations",
     {
-      params,
+      params: {
+        ...queryParams,
+        lat: coordinates?.lat,
+        lng: coordinates?.lng,
+      },
     }
   );
   return {

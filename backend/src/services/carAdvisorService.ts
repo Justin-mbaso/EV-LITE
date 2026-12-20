@@ -161,7 +161,7 @@ export async function getRecommendations(
   const validated = recommendationRequestSchema.parse(request);
   const client = createOpenAIClient();
 
-  const systemPrompt = `You are an EV charging advisor for Nigeria. Provide practical, localized recommendations for charging stations, strategies, and insights based on the user's car and location. Consider Nigerian infrastructure, electricity costs, and driving patterns.`;
+  const systemPrompt = `You are an EV planning assistant. Use only the vehicle and preference information provided. Vehicle details are user-reviewed, not manufacturer-verified. Do not invent vehicle specifications, station names or locations, live availability, charger power, energy delivered, or electricity prices. Return general suggestions as suggestions. Do not provide station recommendations.`;
 
   const userPrompt = `
 Given the following information, provide charging recommendations in JSON format:
@@ -198,38 +198,25 @@ ${
     : ""
 }
 
-Return JSON with this structure:
+Return JSON with this structure. Keep chargingStations empty and do not estimate monthly cost without verified tariff and usage data:
 {
-  "chargingStations": [
-    {
-      "name": "Station name",
-      "address": "Full address",
-      "distance": number (km from location),
-      "chargerTypes": ["Type2", "CCS", etc.],
-      "maxPowerKw": number,
-      "availability": "High/Medium/Low",
-      "estimatedCostRange": "₦X - ₦Y per charge",
-      "amenities": ["WiFi", "Cafe", etc.],
-      "confidence": 0.0-1.0
-    }
-  ],
+  "chargingStations": [],
   "chargingStrategy": {
-    "recommendedFrequency": "Daily/Weekly/etc.",
-    "optimalChargeRange": "20-80%",
-    "estimatedMonthlyCost": "₦X - ₦Y",
+    "recommendedFrequency": "Not determined without usage data",
+    "optimalChargeRange": "Check the vehicle manufacturer guidance",
+    "estimatedMonthlyCost": "Unavailable without verified tariff and usage data",
     "tips": ["Practical tip 1", "tip 2"]
   },
   "carInsights": {
-    "efficiency": "Good/Average/Poor for Nigerian conditions",
-    "rangeAnxietyLevel": "Low/Medium/High",
-    "suitabilityScore": 0-10,
+    "efficiency": "Not assessed without verified efficiency data",
+    "rangeAnxietyLevel": "Not assessed",
     "considerations": ["Important point 1", "point 2"]
   },
-  "confidence": 0.0-1.0,
+  "confidence": 0.0,
   "sources": ["source1", "source2"]
 }
 
-Be realistic about Nigerian infrastructure. If uncertain about specific stations, set confidence lower and note this in tips.`;
+Do not infer specific local infrastructure from the city name. If key vehicle details are missing, state that the advice is limited.`;
 
   const completion = await client.chat.completions.create({
     model: DEFAULT_MODEL,
@@ -245,37 +232,45 @@ Be realistic about Nigerian infrastructure. If uncertain about specific stations
 
   try {
     const data = JSON.parse(content);
+    if (data && typeof data === "object") {
+      data.chargingStations = [];
+      if (data.chargingStrategy && typeof data.chargingStrategy === "object") {
+        data.chargingStrategy.recommendedFrequency =
+          "Not determined without usage data";
+        data.chargingStrategy.optimalChargeRange =
+          "Check the vehicle manufacturer guidance";
+        data.chargingStrategy.estimatedMonthlyCost =
+          "Unavailable without verified tariff and usage data";
+      }
+      if (data.carInsights && typeof data.carInsights === "object") {
+        data.carInsights.efficiency =
+          "Not assessed without verified efficiency data";
+        data.carInsights.rangeAnxietyLevel = "Not assessed";
+        delete data.carInsights.suitabilityScore;
+      }
+      data.sources = [];
+    }
     return recommendationResultSchema.parse(data);
   } catch (error) {
     // Fallback response
     return recommendationResultSchema.parse({
-      chargingStations: [
-        {
-          name: "Information unavailable",
-          address: `${validated.location.city} area`,
-          distance: 0,
-          chargerTypes: ["Type2"],
-          maxPowerKw: 7,
-          confidence: 0.2,
-        },
-      ],
+      chargingStations: [],
       chargingStrategy: {
-        recommendedFrequency: "Based on your driving patterns",
-        optimalChargeRange: "20-80% for battery longevity",
-        estimatedMonthlyCost: "Varies by usage",
+        recommendedFrequency: "Not available without usage data",
+        optimalChargeRange: "Check the vehicle manufacturer guidance",
+        estimatedMonthlyCost: "Unavailable without verified tariff and usage data",
         tips: [
-          "Charge during off-peak hours (10 PM - 6 AM) to save costs",
-          "Avoid charging to 100% daily unless needed for long trips",
-          "Plan routes with charging stations in mind",
+          "Review the vehicle manufacturer guidance for battery care.",
+          "Check station listings and current terms before travel.",
+          "Use a verified route and station source when planning a trip.",
         ],
       },
       carInsights: {
-        rangeAnxietyLevel: "Medium",
-        suitabilityScore: 6,
+        rangeAnxietyLevel: "Not assessed",
         considerations: [
-          "Consider your daily driving distance vs. vehicle range",
-          "Home charging is ideal if available",
-          "Research local charging infrastructure",
+          "Consider your usual travel distances when planning.",
+          "Review home charging options that apply to you.",
+          "Check local station listings before travel.",
         ],
       },
       confidence: 0.2,

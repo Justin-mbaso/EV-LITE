@@ -5,7 +5,6 @@ import {
   getRefreshToken,
   setAccessToken,
   clearAllTokens,
-  tokenHasExpired,
 } from "@/utils/token";
 import * as authApi from "@/services/api/modules/auth";
 
@@ -38,30 +37,11 @@ const processQueue = (
 api.interceptors.request.use((config) => {
   const token = getAccessToken();
 
-  if (!token) {
-    console.warn("[API Client] No access token found in localStorage");
-    return config;
-  }
-
-  // Check if token is expired - but don't clear it, let the response interceptor handle refresh
-  if (tokenHasExpired(token)) {
-    console.warn(
-      "[API Client] Token has expired, will attempt refresh on next request"
-    );
-    // Don't clear token here - let refresh happen in response interceptor
-  }
+  if (!token || config.url?.endsWith("/auth/login") || config.url?.endsWith("/auth/register") || config.url?.endsWith("/auth/refresh")) return config;
 
   // Add Authorization header
   config.headers = config.headers ?? {};
   config.headers.Authorization = `Bearer ${token}`;
-
-  // Debug log (remove in production)
-  console.log("[API Client] Adding Authorization header to request:", {
-    url: config.url,
-    method: config.method,
-    hasToken: !!token,
-    tokenLength: token.length,
-  });
 
   return config;
 });
@@ -73,13 +53,22 @@ api.interceptors.response.use(
       _retry?: boolean;
     };
     const status = error.response?.status;
+    const requestPath = originalRequest?.url?.split("?")[0];
+    const isPublicAuthRequest =
+      requestPath?.endsWith("/auth/login") ||
+      requestPath?.endsWith("/auth/register");
 
     // Handle 401 Unauthorized - try to refresh token
-    if (status === 401 && originalRequest && !originalRequest._retry) {
+    if (
+      status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isPublicAuthRequest
+    ) {
       // Prevent infinite refresh loops
       if (originalRequest.url?.includes("/auth/refresh")) {
         // Refresh token itself failed, clear everything and redirect to login
-        clearAllTokens();
+        if (status === 401 || status === 403) clearAllTokens();
         window.dispatchEvent(new Event("evliter:session-expired"));
         window.dispatchEvent(new Event("evliter:unauthorized"));
         return Promise.reject(error);
@@ -121,7 +110,12 @@ api.interceptors.response.use(
         const response = await authApi.refresh(refreshToken);
         const { accessToken } = response;
 
-        // Store new access token
+        // A signed-out or switched user must not receive the old refresh result.
+        if (getRefreshToken() !== refreshToken) {
+          processQueue(error, null);
+          isRefreshing = false;
+          return Promise.reject(error);
+        }
         setAccessToken(accessToken);
         // Note: Backend may or may not return a new refresh token
         // If it does in the future, update it here; otherwise keep the existing one
@@ -138,13 +132,12 @@ api.interceptors.response.use(
         // Retry the original request
         return api(originalRequest);
       } catch (refreshError) {
-        // Refresh failed, clear tokens and redirect
-        console.error("[API Client] Token refresh failed:", refreshError);
-        clearAllTokens();
+        // Transient refresh failures preserve credentials for a deliberate retry.
+        const expired = axios.isAxiosError(refreshError) && [401,403].includes(refreshError.response?.status ?? 0);
+        if (expired) clearAllTokens();
         processQueue(refreshError as AxiosError, null);
         isRefreshing = false;
-        window.dispatchEvent(new Event("evliter:session-expired"));
-        window.dispatchEvent(new Event("evliter:unauthorized"));
+        if (expired) window.dispatchEvent(new Event("evliter:unauthorized"));
         return Promise.reject(refreshError);
       }
     }

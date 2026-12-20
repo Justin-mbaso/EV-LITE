@@ -1,0 +1,3 @@
+# EV-LITE backend guidance
+
+The sibling frontend AGENTS.md and docs/IMPLEMENTATION_ROADMAP.md are authoritative. Sessions 1–2 are conditionally accepted; Session 3 authorizes Gates 9–10, including multiple owned confirmed vehicles and one server-selected vehicle, isolated connectivity diagnosis and integrated acceptance. Preserve established API contracts where practical and all session integrity/snapshot safeguards. Verify actual evliter_dev identity before writes. Inspect records/indexes before applying constraints; never delete or rewrite conflicts. No production access, credential changes, TLS weakening, repository consolidation, commits or deployment. Gate 11 remains unauthorized.

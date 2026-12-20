@@ -1,4 +1,5 @@
 import api from "@/services/apiClient";
+import { getAccessToken, getRefreshToken } from "@/utils/token";
 
 export type RegisterPayload = {
   email: string;
@@ -33,7 +34,7 @@ export async function refresh(refreshToken: string) {
 }
 
 export async function logout() {
-  const { data } = await api.post<{ success: boolean }>("/auth/logout", {});
+  const { data } = await api.post<{ success: boolean }>("/auth/logout", { refreshToken: getRefreshToken() }, { headers: { Authorization: "Bearer " + getAccessToken() } });
   return data;
 }
 

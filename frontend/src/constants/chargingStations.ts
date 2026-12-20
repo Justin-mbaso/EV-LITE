@@ -1,11 +1,10 @@
 import type { ChargingStation } from "@/types/ev";
 
 /**
- * Nigerian Charging Stations Data
- * Locations are in major cities: Lagos, Abuja, Port Harcourt, Kano, Ibadan
- * Pricing in NGN (Nigerian Naira)
+ * Legacy demonstration fixtures. Locations, prices and live status are unverified.
+ * Active station discovery uses the backend API rather than this fixture.
  */
-export const CHARGING_STATIONS: ChargingStation[] = [
+const DEMONSTRATION_CHARGING_STATIONS: ChargingStation[] = [
   // Lagos Stations
   {
     id: "lagos-victoria-island",
@@ -339,6 +338,11 @@ export const CHARGING_STATIONS: ChargingStation[] = [
     },
   },
 ];
+
+export const CHARGING_STATIONS: ChargingStation[] = DEMONSTRATION_CHARGING_STATIONS.map((station) => ({
+  ...station,
+  listingStatus: "demonstration",
+}));
 
 /**
  * Get stations by city

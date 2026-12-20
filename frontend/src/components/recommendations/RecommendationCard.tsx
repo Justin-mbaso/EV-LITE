@@ -28,17 +28,25 @@ export function RecommendationCard({
 
   return (
     <div
-      className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={(event) => {
+        if (onClick && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          onClick();
+        }
+      }}
+      className={`cursor-pointer rounded-2xl border p-4 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ev-green ${
         isSelected
-          ? "border-gray-900 bg-gray-50"
-          : "border-gray-200 hover:border-gray-300 hover:bg-gray-50"
+          ? "border-emerald-400 bg-emerald-50/60"
+          : "border-slate-200 bg-white hover:border-emerald-200 hover:bg-slate-50"
       }`}
       onClick={onClick}
     >
       <div className="flex items-start justify-between">
         <div className="flex-1">
           <div className="flex items-center space-x-2 mb-2">
-            <h4 className="font-medium text-gray-900">
+            <h4 className="font-semibold text-ev-navy">
               {recommendation.station.name}
             </h4>
             <span
@@ -49,38 +57,40 @@ export function RecommendationCard({
               {recommendation.priority} priority
             </span>
           </div>
-          <p className="text-sm text-gray-500 mb-2">
+          <p className="mb-2 text-sm text-slate-500">
             {recommendation.station.address}
           </p>
-          <p className="text-sm text-gray-700 mb-3">{recommendation.reason}</p>
+          <p className="mb-3 text-sm text-slate-700">{recommendation.reason}</p>
 
-          <div className="flex items-center space-x-4 text-sm">
-            <div className="flex items-center space-x-1">
-              <DollarSign className="h-4 w-4 text-gray-400" />
-              <span>${recommendation.estimatedCost.toFixed(2)}</span>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+            <div className="flex items-center gap-1">
+              <DollarSign className="size-4 text-slate-400" aria-hidden="true" />
+              <span>AI estimate: {recommendation.estimatedCost.toFixed(2)}</span>
             </div>
-            <div className="flex items-center space-x-1">
-              <Clock className="h-4 w-4 text-gray-400" />
-              <span>{recommendation.estimatedTime} min</span>
+            <div className="flex items-center gap-1">
+              <Clock className="size-4 text-slate-400" aria-hidden="true" />
+              <span>AI estimate: {recommendation.estimatedTime} min</span>
             </div>
             {distance !== undefined && (
-              <div className="flex items-center space-x-1">
-                <MapPin className="h-4 w-4 text-gray-400" />
-                <span>{distance.toFixed(1)} mi</span>
+              <div className="flex items-center gap-1">
+                <MapPin className="size-4 text-slate-400" aria-hidden="true" />
+                <span>{distance.toFixed(1)} km</span>
               </div>
             )}
           </div>
         </div>
-        <div className="text-right shrink-0 ml-4">
-          <div className="flex items-center space-x-1 mb-1">
-            <Star className="h-4 w-4 text-gray-400" />
-            <span className="text-sm font-medium">
-              {recommendation.station.rating.toFixed(1)}
-            </span>
-          </div>
-          <p className="text-sm text-gray-500">
-            ${recommendation.station.pricing.basePrice.toFixed(2)}/kWh
-          </p>
+        <div className="ml-4 shrink-0 text-right">
+          {recommendation.station.rating != null && (
+            <div className="mb-1 flex items-center gap-1">
+              <Star className="size-4 text-amber-500" aria-hidden="true" />
+              <span className="text-sm font-medium">{recommendation.station.rating.toFixed(1)}</span>
+            </div>
+          )}
+          {recommendation.station.pricing?.basePrice != null && (
+            <p className="text-sm text-slate-500">
+              Listed {recommendation.station.pricing.currency} {recommendation.station.pricing.basePrice.toFixed(2)}/kWh
+            </p>
+          )}
         </div>
       </div>
     </div>

@@ -1,0 +1,95 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import mongoose from "mongoose";
+import dotenv from "dotenv";
+import express from "express";
+import dns from "node:dns";
+
+// Opt-in: retains only newly-created synthetic QA records. Never rewrites existing records.
+test("isolated HTTP persistence, concurrent starts, ownership, snapshots and repeated endings",{skip:process.env.EVLITE_RUN_SESSION_INTEGRATION!=="1",timeout:120000},async(t)=>{
+ const values=dotenv.parse(readFileSync(new URL("../../.env.development.local",import.meta.url)));
+ assert.ok(values.MONGODB_DB==="evliter_dev"&&values.NODE_ENV==="development"&&/^mongodb(?:\+srv)?:\/\//.test(values.MONGODB_URI??""),"Isolated configuration required");
+ for(const [name,value] of Object.entries(values))process.env[name]=value;
+ process.env.MONGODB_DB="evliter_dev";process.env.NODE_ENV="development";
+ dns.setServers(["1.1.1.1","8.8.8.8"]); // Same isolated process-only DNS correction as the launcher.
+ process.env.JWT_SECRET=randomUUID()+randomUUID(); // Ephemeral test-server signing key, never a deployed credential.
+ mongoose.set("autoIndex",false);
+ try{
+  await mongoose.connect(values.MONGODB_URI!,{dbName:"evliter_dev",autoIndex:false,serverSelectionTimeoutMS:15000,connectTimeoutMS:10000});
+ }catch{throw new Error("BLOCKED: isolated MongoDB connection could not be verified; no test records created")}
+ assert.equal(mongoose.connection.db?.databaseName,"evliter_dev");
+ t.after(()=>mongoose.disconnect());
+ await mongoose.connection.db!.command({ping:1});
+ const {inspectSessionIndexes}=await import("./chargingSessionIndexes.js");
+ assert.equal((await inspectSessionIndexes()).ready,true,"Review and provision session safeguards with scripts/check-session-integrity.ts before this test");
+ const {authRouter}=await import("../routes/auth/index.js"),{vehiclesRouter}=await import("../routes/vehicles/index.js"),{chargingRouter}=await import("../routes/charging/index.js");
+ const app=express();app.use(express.json());app.use("/api/auth",authRouter);app.use("/api/vehicles",vehiclesRouter);app.use("/api/charging",chargingRouter);
+ const server=app.listen(0,"127.0.0.1");await new Promise<void>(resolve=>server.once("listening",resolve));
+ const address=server.address();assert.ok(address&&typeof address!=="string");
+ const base=`http://127.0.0.1:${address.port}/api`;
+ t.after(()=>new Promise<void>(resolve=>server.close(()=>resolve())));
+ const request=async(path:string,body?:unknown,token?:string,key?:string,method=body===undefined?"GET":"POST")=>{
+  const response=await fetch(base+path,{method,headers:{"Content-Type":"application/json",...(token?{Authorization:`Bearer ${token}`} :{}),...(key?{"Idempotency-Key":key}:{})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(35000)});
+  return {status:response.status,data:await response.json() as any};
+ };
+ const password=randomUUID()+"Qa!9",email=`session3-${randomUUID()}@example.invalid`;
+ const registration=await request("/auth/register",{email,password,name:"Session 3 Synthetic QA"});
+ assert.equal(registration.status,201,"Synthetic registration succeeds");
+ const token=registration.data.accessToken;assert.ok(typeof token==="string");
+ const login=await request("/auth/login",{email,password});assert.equal(login.status,200);
+ assert.equal((await request("/auth/register",{email,password,name:"Duplicate QA"})).status,400);
+ assert.equal((await request("/auth/login",{email,password:randomUUID()})).status,401);
+ assert.equal((await request("/auth/login",{email:email.toUpperCase(),password})).status,200,"Email normalization");
+ assert.equal((await request("/auth/refresh",{refreshToken:login.data.refreshToken})).status,200,"Persisted refresh token accepted");
+ assert.equal((await request("/auth/me",undefined,token)).status,200);
+ const originalVehicleKey=randomUUID();
+ const originalVehicleBody={make:"Tesla",model:"Model 3",year:2023,confirmed:true,supportedConnectorTypes:["Type2"]};
+ const vehicle=await request("/vehicles",originalVehicleBody,token,originalVehicleKey);assert.equal(vehicle.status,201);
+ const {getCompanyStations}=await import("./chargingStationService.js");const station=(await getCompanyStations()).find(s=>s.connectorTypes.includes("Type2"));assert.ok(station);
+ const options=await request(`/charging/stations/${station.id}/session-options`,undefined,token);assert.equal(options.status,200);
+ const connector=options.data.connectors.find((c:any)=>c.type==="Type2");assert.ok(connector);
+ const payload={stationId:station.id,connectorId:connector.id,vehicleId:vehicle.data.vehicle.id},key=randomUUID();
+ const starts=await Promise.all(Array.from({length:5},()=>request("/charging/sessions/start",payload,token,key)));
+ assert.ok(starts.every(r=>r.status===201));assert.equal(new Set(starts.map(r=>r.data.data.id)).size,1,"Concurrent identical starts resolve to one record");
+ const id=starts[0]!.data.data.id;
+ assert.equal((await request("/charging/sessions/start",{...payload,batteryLevelStart:0},token,key)).status,409,"Changed-payload reuse conflicts");
+ const competing=await Promise.all(Array.from({length:5},()=>request("/charging/sessions/start",payload,token,randomUUID())));
+ assert.ok(competing.every(r=>r.status===409),"A single-active unique index rejects competing new operations");
+ const other=await request("/auth/register",{email:`session3-${randomUUID()}@example.invalid`,password,name:"Session 3 Ownership QA"});assert.equal(other.status,201);
+ assert.equal((await request(`/charging/sessions/${id}`,undefined,other.data.accessToken)).status,404);
+ assert.equal((await request("/charging/sessions/end",{sessionId:id},other.data.accessToken)).status,404);
+ const additionalBody={make:"Nissan",model:"Leaf QA",year:2023,confirmed:true,supportedConnectorTypes:["CHAdeMO"]},additionalKey=randomUUID();
+ const additions=await Promise.all(Array.from({length:4},()=>request("/vehicles/additional",additionalBody,token,additionalKey)));
+ assert.ok(additions.every(r=>r.status===201));assert.equal(new Set(additions.map(r=>r.data.vehicle.id)).size,1,"Additional creation is database-idempotent");
+ const additionalId=additions[0]!.data.vehicle.id;
+ assert.equal((await request("/vehicles/primary",undefined,token)).data.vehicle.id,vehicle.data.vehicle.id,"Adding alone does not silently select");
+ assert.equal((await request("/vehicles/additional",{...additionalBody,model:"Different"},token,additionalKey)).status,409);
+ assert.equal((await request("/vehicles",additionalBody,token,additionalKey)).status,409,"Creation key cannot cross operation purposes");
+ assert.equal((await request(`/vehicles/${additionalId}/select`,{expectedSelectedVehicleId:null},other.data.accessToken)).status,404,"Cannot select a foreign vehicle");
+ assert.deepEqual((await request("/vehicles",undefined,other.data.accessToken)).data.vehicles,[],"Garage is owner scoped");
+ assert.equal((await request(`/vehicles/${additionalId}/select`,{expectedSelectedVehicleId:null},token)).status,409,"Stale selection does not overwrite");
+ assert.equal((await request(`/vehicles/${additionalId}/select`,{expectedSelectedVehicleId:vehicle.data.vehicle.id},token)).status,200);
+ assert.equal((await request(`/vehicles/${additionalId}/select`,{expectedSelectedVehicleId:vehicle.data.vehicle.id},token)).status,200,"Selection retry is idempotent");
+ assert.equal((await request("/vehicles/primary",undefined,token)).data.vehicle.id,additionalId);
+ assert.equal((await request("/vehicles",originalVehicleBody,token,originalVehicleKey)).data.vehicle.id,vehicle.data.vehicle.id,"Initial creation replay returns its original vehicle");
+ assert.equal((await request("/vehicles/primary",undefined,token)).data.vehicle.id,additionalId,"Replaying old creation never reselects it");
+ const changedOptions=await request(`/charging/stations/${station.id}/session-options`,undefined,token);
+ assert.equal(changedOptions.data.vehicle.id,additionalId);assert.equal(changedOptions.data.connectors.find((c:any)=>c.type==="Type2").compatibility,"incompatible","Compatibility follows server selection");
+ assert.equal((await request("/charging/sessions/active",undefined,token)).data.session.vehicleId,vehicle.data.vehicle.id,"Switching never reassigns an active session");
+ assert.equal((await request("/charging/sessions/start",{...payload,vehicleId:additionalId},token,randomUUID())).status,400,"Incompatible connector cannot start another session");
+ assert.equal((await request(`/vehicles/${vehicle.data.vehicle.id}/select`,{expectedSelectedVehicleId:additionalId},token)).status,200);
+ assert.equal((await request("/charging/sessions/start",payload,token,randomUUID())).status,409,"Active session blocks a valid competing start");
+ assert.equal((await request("/vehicles",undefined,token)).data.vehicles.length,2);
+ await request(`/vehicles/${vehicle.data.vehicle.id}`,{confirmed:true,model:"Model 3 QA correction"},token,undefined,"PATCH");
+ const still=await request(`/charging/sessions/${id}`,undefined,token);assert.equal(still.data.session.vehicle.model,"Model 3","Vehicle snapshot survives profile edits");
+ const endings=await Promise.all(Array.from({length:3},()=>request("/charging/sessions/end",{sessionId:id},token)));
+ assert.ok(endings.every(r=>r.status===200&&r.data.data.status==="completed"));
+ assert.equal(new Set(endings.map(r=>r.data.data.endTime)).size,1,"Repeated endings preserve the original end timestamp");
+ assert.equal((await request("/charging/sessions/active",undefined,token)).data.session,null);
+ const ended=endings[0]!.data.data;assert.equal(ended.energyDelivered,null);assert.equal(ended.totalCost,null);assert.equal(ended.batteryLevelStart,null);
+ assert.equal((await request("/charging/sessions/start",payload,token,key)).data.data.id,id,"Replay after ending returns the original operation");
+ const history=await request("/charging/sessions?scope=demo&filter=all-time&limit=10",undefined,token);assert.ok(history.data.sessions.some((r:any)=>r.id===id));
+ const stats=await request("/charging/stats?scope=demo&filter=all-time",undefined,token);assert.equal(stats.data.totalSessions,1);assert.equal(stats.data.totalEnergyUsed,null);
+});

@@ -24,38 +24,41 @@ export type ConnectorType =
 export interface ChargingStation {
   id: string;
   name: string;
+  listingStatus?: "verified" | "unverified" | "demonstration";
   address: string;
   latitude: number;
   longitude: number;
   connectors: ChargingConnector[];
-  amenities: string[];
-  pricing: PricingInfo;
-  availability: AvailabilityStatus;
-  distance?: number; // miles from user
-  rating: number;
+  connectorTypes?: string[];
+  amenities?: string[];
+  pricing?: PricingInfo;
+  availability?: AvailabilityStatus | null;
+  distance?: number; // kilometres from user
+  rating?: number;
   imageUrl?: string;
-  operatingHours: OperatingHours;
+  operatingHours?: OperatingHours | string;
+  powerOutput?: number;
 }
 
 export interface ChargingConnector {
   id: string;
   type: ConnectorType;
-  power: number; // kW
-  status: "available" | "occupied" | "out_of_order";
-  pricePerKwh: number;
+  power?: number | null; // station-rated output; not live session power
+  status?: "available" | "occupied" | "out_of_order" | null;
+  pricePerKwh?: number | null; // listed station rate, when supplied
 }
 
 export interface PricingInfo {
-  basePrice: number; // per kWh
+  basePrice: number; // listed per kWh
   peakPrice?: number; // per kWh during peak hours
   sessionFee?: number; // flat fee per session
   currency: string;
 }
 
 export interface AvailabilityStatus {
-  availableConnectors: number;
-  totalConnectors: number;
-  lastUpdated: string;
+  availableConnectors?: number | null;
+  totalConnectors?: number | null;
+  lastUpdated?: string;
 }
 
 export interface OperatingHours {
@@ -94,6 +97,11 @@ export interface RecommendationFactor {
 
 // User Dashboard Types
 export interface ChargingSession {
+  vehicleId?: string;
+  vehicle?: { make: string; model: string; year: number; trim?: string };
+  connectorType?: string;
+  stationProvenance?: "verified" | "unverified" | "demonstration" | "unknown";
+  currency?: string;
   id: string;
   userId: string;
   stationId: string;
@@ -101,18 +109,22 @@ export interface ChargingSession {
   connectorId: string;
   startTime: string;
   endTime?: string;
-  duration: number; // minutes
-  energyDelivered: number; // kWh
-  totalCost: number;
-  averagePower: number; // kW
-  batteryLevel: number; // percentage
-  batteryLevelStart?: number; // percentage
+  duration: number | null; // minutes
+  energyDelivered: number | null; // kWh; only verified charger telemetry is exposed
+  totalCost: number | null;
+  averagePower: number | null; // kW
+  batteryLevel: number | null; // percentage, identified by batteryLevelSource
+  batteryLevelStart?: number | null; // percentage, with batteryLevelStartSource
+  batteryLevelStartSource?: "unknown" | "user-reported";
+  sessionMode?: "app-managed" | "charger-integrated";
+  metricProvenance?: "unverified" | "charger-telemetry";
+  batteryLevelSource?: "unknown" | "user-reported" | "charger-telemetry";
   status: "active" | "completed" | "cancelled";
   stationRating?: number;
   station?: {
     id: string;
     name: string;
-    address: string;
+    address?: string;
     amenities?: string[];
     connectorTypes?: string[];
     distance?: number;
@@ -126,10 +138,15 @@ export interface ChargingSession {
 }
 
 export interface UserStats {
+  totalDurationMinutes?: number | null;
+  currency?: string | null;
+  currencies?: string[];
+  measuredEnergySessions?: number;
+  measuredCostSessions?: number;
   totalSessions: number;
-  totalEnergyUsed: number; // kWh
-  totalSpent: number;
-  averageSessionDuration: number; // minutes
+  totalEnergyUsed: number | null; // kWh; null if any included session is unverified
+  totalSpent: number | null;
+  averageSessionDuration: number | null; // minutes
   favoriteStation?: string;
   monthlyUsage: MonthlyUsage[];
 }
@@ -137,11 +154,11 @@ export interface UserStats {
 export interface MonthlyUsage {
   month: string;
   sessions: number;
-  energyUsed: number; // kWh
-  totalSpent: number; // Naira
+  energyUsed: number | null; // kWh; null if any included session is unverified
+  totalSpent: number | null; // Naira
   // Legacy fields for backward compatibility
-  energy?: number;
-  cost?: number;
+  energy?: number | null;
+  cost?: number | null;
 }
 
 // Admin Dashboard Types
@@ -197,7 +214,7 @@ export interface PaginatedResponse<T> {
 
 // Search and Filter Types
 export interface StationSearchFilters {
-  connectorType?: ConnectorType[];
+  connectorType?: string[];
   minPower?: number;
   maxDistance?: number;
   amenities?: string[];

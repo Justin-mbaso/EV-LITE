@@ -13,13 +13,13 @@ export function SidebarFooter() {
   };
 
   return (
-    <div className="p-4 border-t border-gray-100">
+    <div className="border-t border-slate-200/80 p-3">
       <Button
         variant="ghost"
-        className="w-full justify-start text-gray-600 hover:bg-gray-50 hover:text-gray-900 font-light py-3"
+        className="w-full justify-start rounded-xl py-3 font-medium text-slate-600 hover:bg-slate-100 hover:text-ev-navy"
         onClick={handleLogout}
       >
-        <LogOut className="w-4 h-4 mr-3 text-gray-400" />
+        <LogOut className="mr-1 size-4 text-slate-400" aria-hidden="true" />
         Logout
       </Button>
     </div>

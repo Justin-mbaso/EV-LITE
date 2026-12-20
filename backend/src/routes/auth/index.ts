@@ -4,7 +4,7 @@ import {
   register as registerSvc,
   login as loginSvc,
   refresh as refreshSvc,
-  revokeRefreshToken,
+  revokeSessionRefreshToken,
   getProfile,
   updateProfile,
   changePassword,
@@ -81,17 +81,16 @@ authRouter.post("/refresh", async (req, res) => {
 });
 
 authRouter.post("/logout", requireAuth, async (req: any, res) => {
-  const token = (req.headers["authorization"] as string).slice(
-    "Bearer ".length
-  );
-  // Decode to get tid; if fail, still return ok
+  const parse = refreshSchema.safeParse(req.body);
+  if (!parse.success) {
+    return res.status(400).json({ error: "Invalid request" });
+  }
   try {
-    const decoded: any = require("jsonwebtoken").decode(token);
-    if (decoded?.tid) {
-      await revokeRefreshToken(req.user.id, decoded.tid);
-    }
-  } catch {}
-  return res.json({ success: true });
+    await revokeSessionRefreshToken(req.user.id, parse.data.refreshToken);
+    return res.json({ success: true });
+  } catch {
+    return res.status(400).json({ error: "Could not revoke refresh token" });
+  }
 });
 
 authRouter.get("/me", requireAuth, async (req: any, res) => {

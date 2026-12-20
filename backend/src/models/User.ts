@@ -1,10 +1,16 @@
-import mongoose, { Schema, type Document, type Model } from "mongoose";
+import mongoose, {
+  Schema,
+  Types,
+  type Document,
+  type Model,
+} from "mongoose";
 
 export interface UserDocument extends Document {
   email: string;
   passwordHash: string;
   name?: string;
   avatarUrl?: string;
+  primaryVehicleId?: Types.ObjectId;
   role: "user" | "admin";
   refreshTokens: {
     tokenId: string;
@@ -36,6 +42,7 @@ const UserSchema = new Schema<UserDocument>(
     passwordHash: { type: String, required: true },
     name: { type: String },
     avatarUrl: { type: String },
+    primaryVehicleId: { type: Schema.Types.ObjectId, ref: "Vehicle" },
     role: { type: String, enum: ["user", "admin"], default: "user" },
     refreshTokens: { type: [RefreshTokenSchema], default: [] },
     resetPassword: {

@@ -1,4 +1,6 @@
-import authImage from "@/assets/ev-image.jpg";
+import { Navigate } from "react-router-dom";
+import { Feedback } from "@/components/ui/feedback";
+import { getErrorMessage } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FormField, SwitchField } from "@/components/ui/form-field";
 import { useAuth } from "@/context/AuthContext";
@@ -20,13 +22,16 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 
 export default function AuthPage() {
   const [authMode, setAuthMode] = useState<"signin" | "signup" | "forgot">(
     "signin"
   );
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, user, loading, error: restoreError, retry } = useAuth();
+  const [submitError, setSubmitError] = useState("");
+  const [recoverySent, setRecoverySent] = useState(false);
 
   // React Query hooks
   const loginMutation = useLogin();
@@ -62,6 +67,7 @@ export default function AuthPage() {
   });
 
   const onSubmitSignIn = async (data: SignInFormData) => {
+    setSubmitError("");
     try {
       const res = await loginMutation.mutateAsync({
         email: data.email,
@@ -71,13 +77,12 @@ export default function AuthPage() {
       setAccessToken(res.accessToken);
       setRefreshToken(res.refreshToken);
       login(res.accessToken);
-      navigate("/dashboard/overview");
-    } catch (error) {
-      console.error("Sign-in error:", error);
-    }
+      navigate("/dashboard/home", { replace: true });
+    } catch (error) { setSubmitError(getErrorMessage(error)); }
   };
 
   const onSubmitSignUp = async (data: SignUpFormData) => {
+    setSubmitError("");
     try {
       const res = await registerMutation.mutateAsync({
         email: data.email,
@@ -88,19 +93,17 @@ export default function AuthPage() {
       setAccessToken(res.accessToken);
       setRefreshToken(res.refreshToken);
       login(res.accessToken);
-      navigate("/dashboard/overview");
-    } catch (error) {
-      console.error("Sign-up error:", error);
-    }
+      navigate("/dashboard/home", { replace: true });
+    } catch (error) { setSubmitError(getErrorMessage(error)); }
   };
 
   const onSubmitForgotPassword = async (data: ForgotPasswordFormData) => {
+    setSubmitError("");
+    setRecoverySent(false);
     try {
       await forgotPasswordMutation.mutateAsync({ email: data.email });
-      setAuthMode("signin");
-    } catch (error) {
-      console.error("Forgot password error:", error);
-    }
+      setRecoverySent(true);
+    } catch (error) { setSubmitError(getErrorMessage(error)); }
   };
 
   const getCurrentForm = () => {
@@ -113,8 +116,8 @@ export default function AuthPage() {
           switchFields: [],
           buttonText: signInForm.formState.isSubmitting
             ? "Signing in..."
-            : "Sign In",
-          title: "Welcome Back",
+            : "Sign in",
+          title: "Good to see you.",
           subtitle: "Sign in to your account",
         };
       case "signup":
@@ -125,8 +128,8 @@ export default function AuthPage() {
           switchFields: signUpSwitchFields,
           buttonText: signUpForm.formState.isSubmitting
             ? "Signing up..."
-            : "Sign Up",
-          title: "Get Started Now",
+            : "Create account",
+          title: "Create an account",
           subtitle: "Create your account",
         };
       case "forgot":
@@ -137,8 +140,8 @@ export default function AuthPage() {
           switchFields: [],
           buttonText: forgotPasswordForm.formState.isSubmitting
             ? "Sending..."
-            : "Send Reset Email",
-          title: "Forgot Password",
+            : "Request recovery",
+          title: "Reset password",
           subtitle: "Enter your email to reset your password",
         };
     }
@@ -226,92 +229,25 @@ export default function AuthPage() {
     return false;
   };
 
-  return (
-    <div className="flex min-h-screen">
-      {/* Left: form */}
-      <div className="w-full lg:w-1/2 flex flex-col justify-center px-8 sm:px-16 lg:px-24">
-        <div className="max-w-md w-full mx-auto">
-          <div className="mb-8">
-            <h1 className="text-3xl font-semibold tracking-tight text-gray-800">
-              {currentForm.title}
-            </h1>
-            <p className="mt-1 text-sm text-gray-500">{currentForm.subtitle}</p>
-          </div>
-
-          <div className="space-y-4">
-            <form onSubmit={handleFormSubmit()} className="space-y-4">
-              {renderFormFields()}
-
-              <Button
-                type="submit"
-                disabled={getIsSubmitting()}
-                className="w-full h-11 bg-green-700 hover:bg-green-800 text-white font-medium disabled:opacity-50"
-              >
-                {currentForm.buttonText}
-              </Button>
-            </form>
-          </div>
-
-          {/* Toggle links */}
-          <div className="mt-6 text-center text-sm text-gray-600 space-y-2">
-            {authMode === "signin" && (
-              <>
-                <p>
-                  Don't have an account?{" "}
-                  <span
-                    className="text-blue-600 font-medium cursor-pointer hover:underline"
-                    onClick={() => setAuthMode("signup")}
-                  >
-                    Sign Up
-                  </span>
-                </p>
-
-                <p>
-                  <span
-                    className="text-blue-600 font-medium cursor-pointer hover:underline"
-                    onClick={() => setAuthMode("forgot")}
-                  >
-                    Forgot your password?
-                  </span>
-                </p>
-              </>
-            )}
-
-            {authMode === "signup" && (
-              <p>
-                Have an account?{" "}
-                <span
-                  className="text-blue-600 font-medium cursor-pointer hover:underline"
-                  onClick={() => setAuthMode("signin")}
-                >
-                  Sign In
-                </span>
-              </p>
-            )}
-
-            {authMode === "forgot" && (
-              <p>
-                Remember your password?{" "}
-                <span
-                  className="text-blue-600 font-medium cursor-pointer hover:underline"
-                  onClick={() => setAuthMode("signin")}
-                >
-                  Sign In
-                </span>
-              </p>
-            )}
-          </div>
+  if (loading) return <Feedback title="Opening EV-LITE" busy />;
+  if (restoreError) return <Feedback title="Couldn’t restore your session" onRetry={retry} />;
+  if (user) return <Navigate to={user.role === "admin" ? "/admin" : "/dashboard/home"} replace />;
+  return <main className="auth-production">
+    <section className="auth-production-form">
+      <a href="/auth/sign-in" className="auth-brand" aria-label="EV-LITE"><img src="/evlite-mark.svg" alt="" />EV-LITE</a>
+      <div className="auth-fields"><h1>{currentForm.title}</h1><p>{authMode === "signin" ? "Sign in to EV-LITE." : authMode === "signup" ? "Set up your vehicle after signing up." : "Request account recovery."}</p>
+        <form key={authMode} onSubmit={handleFormSubmit()} className="stack" aria-label={currentForm.title}>
+          {renderFormFields()}
+          {submitError && <p role="alert" className="action-error">{submitError}</p>}
+          {recoverySent && authMode === "forgot" && <p role="status">Request received. Email delivery is currently unavailable. Contact support to recover access.</p>}
+          <Button disabled={getIsSubmitting()} type="submit" className="w-full">{currentForm.buttonText}<ArrowRight aria-hidden="true" /></Button>
+        </form>
+        <div className="auth-links">
+          {authMode === "signin" ? <><Button variant="ghost" onClick={() => { setSubmitError(""); setAuthMode("forgot"); }}>Forgot password?</Button><Button variant="secondary" onClick={() => { setSubmitError(""); setAuthMode("signup"); }}>Create account</Button></>
+          : <Button variant="ghost" onClick={() => { setSubmitError(""); setAuthMode("signin"); }}>Back to sign in</Button>}
         </div>
-      </div>
-
-      {/* Right: image */}
-      <div className="hidden lg:block lg:w-1/2">
-        <img
-          alt="Monstera leaves"
-          src={authImage}
-          className="w-full h-screen object-cover rounded-tl-3xl rounded-bl-3xl"
-        />
-      </div>
-    </div>
-  );
+      </div><small>© {new Date().getFullYear()} EV-LITE</small>
+    </section>
+    <aside className="auth-production-hero"><span>EV-LITE</span><h2>Find a charge.<br />Keep moving.</h2><img src="/vehicles/tesla-model-3-2023-reference-cutout.png" alt="Representative electric vehicle" /></aside>
+  </main>;
 }

@@ -1,7 +1,9 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
 import { nanoid } from "nanoid";
+import mongoose from "mongoose";
 import { connectToDatabase } from "../lib/db.js";
+import { logger } from "../lib/logger.js";
 import { User } from "../models/User.js";
 import type {
   RegisterRequest,
@@ -20,23 +22,89 @@ const REFRESH_TOKEN_TTL = parseInt(
 ); // 14d
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
 
+function sanitizeDiagnosticValue(value: unknown): string | number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string") return undefined;
+
+  const sanitized = value.replace(/[^a-zA-Z0-9_.-]/g, "").slice(0, 64);
+  return sanitized || undefined;
+}
+
+function logAuthStage(
+  stage: string,
+  startedAt: number,
+  failed: boolean,
+  error?: unknown
+) {
+  if (process.env.NODE_ENV !== "development") return;
+
+  try {
+    const details: {
+      stage: string;
+      elapsedMs: number;
+      readyState: number;
+      errorName?: string;
+      errorCode?: string | number;
+    } = {
+      stage: `${stage}.${failed ? "failed" : "completed"}`,
+      elapsedMs: Date.now() - startedAt,
+      readyState: mongoose.connection.readyState,
+    };
+
+    if (failed && error !== null && typeof error === "object") {
+      const diagnosticError = error as { name?: unknown; code?: unknown };
+      const errorName = sanitizeDiagnosticValue(diagnosticError.name);
+      const errorCode = sanitizeDiagnosticValue(diagnosticError.code);
+      if (typeof errorName === "string") details.errorName = errorName;
+      if (errorCode !== undefined) details.errorCode = errorCode;
+    }
+
+    logger.info("[auth.diagnostic]", details);
+  } catch {
+    // Diagnostics must not affect authentication behavior.
+  }
+}
+
+async function withAuthStage<T>(
+  stage: string,
+  operation: () => PromiseLike<T> | T
+): Promise<T> {
+  const startedAt = Date.now();
+  try {
+    const result = await operation();
+    logAuthStage(stage, startedAt, false);
+    return result;
+  } catch (error) {
+    logAuthStage(stage, startedAt, true, error);
+    throw error;
+  }
+}
+
 function signAccessToken(payload: Record<string, any>) {
   return jwt.sign(payload, JWT_SECRET, { expiresIn: ACCESS_TOKEN_TTL });
 }
 
 export async function register(data: RegisterRequest) {
-  await connectToDatabase();
-  const existing = await User.findOne({ email: data.email });
+  await withAuthStage("register.database_connection", () =>
+    connectToDatabase()
+  );
+  const existing = await withAuthStage("register.user_lookup", () =>
+    User.findOne({ email: data.email })
+  );
   if (existing) {
     throw new Error("Email already registered");
   }
 
-  const passwordHash = await bcrypt.hash(data.password, 12);
-  const user = await User.create({
-    email: data.email,
-    passwordHash,
-    name: data.name,
-  });
+  const passwordHash = await withAuthStage("register.password_hash", () =>
+    bcrypt.hash(data.password, 12)
+  );
+  const user = await withAuthStage("register.user_create", () =>
+    User.create({
+      email: data.email,
+      passwordHash,
+      name: data.name,
+    })
+  );
 
   const tokenId = nanoid();
   const refreshToken = jwt.sign({ sub: user.id, tid: tokenId }, JWT_SECRET, {
@@ -44,7 +112,7 @@ export async function register(data: RegisterRequest) {
   });
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL * 1000);
   user.refreshTokens.push({ tokenId, expiresAt, createdAt: new Date() });
-  await user.save();
+  await withAuthStage("register.refresh_token_persist", () => user.save());
 
   const accessToken = signAccessToken({ sub: user.id, role: user.role });
   return {
@@ -56,13 +124,23 @@ export async function register(data: RegisterRequest) {
 }
 
 export async function login(data: LoginRequest) {
-  await connectToDatabase();
-  const user = await User.findOne({ email: data.email });
+  await withAuthStage("login.database_connection", () => connectToDatabase());
+  const user = await withAuthStage("login.user_lookup", () =>
+    User.findOne({ email: data.email })
+  );
   if (!user) {
+    if (process.env.NODE_ENV === "development") {
+      logger.warn("[auth.login] rejected: user_not_found");
+    }
     throw new Error("Invalid email or password");
   }
-  const ok = await bcrypt.compare(data.password, user.passwordHash);
+  const ok = await withAuthStage("login.password_compare", () =>
+    bcrypt.compare(data.password, user.passwordHash)
+  );
   if (!ok) {
+    if (process.env.NODE_ENV === "development") {
+      logger.warn("[auth.login] rejected: password_mismatch");
+    }
     throw new Error("Invalid email or password");
   }
 
@@ -72,7 +150,7 @@ export async function login(data: LoginRequest) {
   });
   const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL * 1000);
   user.refreshTokens.push({ tokenId, expiresAt, createdAt: new Date() });
-  await user.save();
+  await withAuthStage("login.refresh_token_persist", () => user.save());
 
   const accessToken = signAccessToken({ sub: user.id, role: user.role });
   return {
@@ -110,6 +188,21 @@ export async function revokeRefreshToken(userId: string, tokenId: string) {
     { _id: userId },
     { $pull: { refreshTokens: { tokenId } } }
   );
+}
+
+export async function revokeSessionRefreshToken(userId: string, refreshToken: string) {
+  let decoded: jwt.JwtPayload;
+  try {
+    const payload = jwt.verify(refreshToken, JWT_SECRET);
+    if (typeof payload === "string") throw new Error("Invalid refresh token");
+    decoded = payload;
+  } catch {
+    throw new Error("Invalid refresh token");
+  }
+  if (decoded.sub !== userId || typeof decoded.tid !== "string") {
+    throw new Error("Invalid refresh token");
+  }
+  await revokeRefreshToken(userId, decoded.tid);
 }
 
 export async function getProfile(userId: string) {
@@ -159,6 +252,11 @@ export async function changePassword(
   return { success: true };
 }
 
+export function passwordRecoveryResponse(token: string): { success: true; token?: string } {
+  // Local testing may inspect a reset value; public non-development responses must not disclose it.
+  return process.env.NODE_ENV === "development" ? { success: true, token } : { success: true };
+}
+
 export async function forgotPassword(data: ForgotPasswordRequest) {
   await connectToDatabase();
   const user = await User.findOne({ email: data.email });
@@ -168,7 +266,7 @@ export async function forgotPassword(data: ForgotPasswordRequest) {
   user.resetPassword = { token, expiresAt } as any;
   await user.save();
   // In production, send email with token link
-  return { success: true, token }; // token returned for development/testing
+  return passwordRecoveryResponse(token);
 }
 
 export async function resetPassword(data: ResetPasswordRequest) {

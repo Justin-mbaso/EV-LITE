@@ -15,12 +15,17 @@ import ApproveOnboardPage from "@/pages/admin/approveOnboard";
 import DashboardPage from "@/pages/admin/dashboardPage";
 
 // EV Charging pages
-import DashboardOverviewPage from "@/pages/dashboard/dashboardOverviewPage";
-import AdminDashboardPage from "@/pages/dashboard/adminDashboardPage";
+import VehicleDestination from "@/pages/dashboard/vehicleDestination";
+import AccountPage from "@/pages/dashboard/accountPage";
+
 import AiCarRecognitionPage from "@/pages/dashboard/aiCarRecognitionPage";
 import ChargingStationsPage from "@/pages/dashboard/chargingStationsPage";
-import MyChargingPage from "@/pages/dashboard/myChargingPage";
-import SmartAdvisorPage from "@/pages/dashboard/smartAdvisorPage";
+import ActivityPage from "@/pages/dashboard/activityPage";
+import ChargingJourneyPage from "@/pages/dashboard/chargingJourneyPage";
+
+import VehicleOnboardingPage from "@/pages/dashboard/vehicleOnboardingPage";
+import NavigationPage from "@/pages/dashboard/navigationPage";
+import VehicleProfileGate from "@/router/vehicleProfileGate";
 import NotFoundPage from "@/pages/errors/NotFoundPage";
 import ServerErrorPage from "@/pages/errors/ServerErrorPage";
 
@@ -57,27 +62,43 @@ export const router = createBrowserRouter([
     element: <ProtectedRoute requiredRoles={[UserRole.USER]} />,
     children: [
       {
-        element: <DashboardLayout />,
+        element: <VehicleProfileGate />,
         children: [
           {
-            path: "/dashboard",
-            element: <Navigate to="/dashboard/overview" replace />,
-          },
-          { path: "/dashboard/overview", element: <DashboardOverviewPage /> },
-          // EV Charging Features
-          {
-            path: "/dashboard/ai-car-recognition",
-            element: <AiCarRecognitionPage />,
+            path: "/dashboard/vehicle-onboarding",
+            element: <VehicleOnboardingPage />,
           },
           {
-            path: "/dashboard/charging-stations",
-            element: <ChargingStationsPage />,
+            element: <DashboardLayout />,
+            children: [
+              {
+                path: "/dashboard",
+                element: <Navigate to="/dashboard/home" replace />,
+              },
+              { path: "/dashboard/home", element: <ChargingStationsPage /> },
+              { path: "/dashboard/overview", element: <Navigate to="/dashboard/home" replace /> },
+              { path: "/dashboard/vehicle", element: <VehicleDestination /> },
+              { path: "/dashboard/account", element: <AccountPage /> },
+              { path: "/dashboard/my-vehicle", element: <Navigate to="/dashboard/vehicle" replace /> },
+              // EV Charging Features
+              {
+                path: "/dashboard/vehicle/recognition",
+                element: <AiCarRecognitionPage />,
+              },
+              {
+                path: "/dashboard/charging-stations",
+                element: <Navigate to="/dashboard/home" replace />,
+              },
+              { path: "/dashboard/navigation", element: <NavigationPage /> },
+              { path: "/dashboard/smart-advisor", element: <Navigate to="/dashboard/home" replace /> },
+              { path: "/dashboard/activity", element: <ActivityPage /> },
+              { path: "/dashboard/charging", element: <ChargingJourneyPage /> },
+              { path: "/dashboard/my-charging", element: <Navigate to="/dashboard/activity" replace /> },
+              { path: "/dashboard/ai-car-recognition", element: <Navigate to="/dashboard/vehicle/recognition" replace /> },
+              { path: "/dashboard/admin", element: <Navigate to="/admin" replace /> },
+              { path: "*", element: <NotFoundPage /> },
+            ],
           },
-          { path: "/dashboard/smart-advisor", element: <SmartAdvisorPage /> },
-          { path: "/dashboard/my-charging", element: <MyChargingPage /> },
-          { path: "/dashboard/admin", element: <AdminDashboardPage /> },
-
-          { path: "*", element: <NotFoundPage /> },
         ],
       },
     ],

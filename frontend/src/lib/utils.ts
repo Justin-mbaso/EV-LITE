@@ -41,7 +41,10 @@ export function getErrorMessage(error: unknown): string {
   if (!error) return "Unknown error";
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const maybeAxios: any = error as any;
-  const axiosMsg = maybeAxios?.response?.data?.message || maybeAxios?.message;
+  const axiosMsg =
+    maybeAxios?.response?.data?.error ||
+    maybeAxios?.response?.data?.message ||
+    maybeAxios?.message;
   if (typeof axiosMsg === "string" && axiosMsg.trim().length > 0)
     return axiosMsg;
   try {

@@ -1,0 +1,8 @@
+import {test,expect} from "./browser";
+import {installFixture,primary,secondary} from "./fixtures";
+test("selected vehicle context is shared by Vehicle, Home compatibility and the next session",async({page})=>{
+ const state=await installFixture(page);await page.goto("/dashboard/vehicle");await expect(page.locator(".vehicle-showcase")).toContainText("82 kWh");await page.getByRole("button",{name:"Switch vehicle"}).click();await page.getByRole("button",{name:"Select Nissan Leaf"}).click();await page.goto("/dashboard/charging?station=qa-demo");await expect(page.locator(".session-context")).toContainText("Nissan Leaf");await expect(page.getByRole("radio",{name:/Type2/})).toBeDisabled();await page.goto("/dashboard/home");await page.getByRole("button",{name:"Filters",exact:true}).click();await page.getByRole("checkbox",{name:"Compatible with my vehicle"}).check();await page.getByRole("button",{name:"Apply filters"}).click();await expect(page.getByRole("button",{name:/QA Road Stop/})).toBeVisible();await expect(page.getByRole("button",{name:/QA Demo Charging/})).toHaveCount(0);expect(state.selected?.id).toBe(secondary.id);
+});
+test("unavailable catalogue details preserve saved capacity and never imply live telemetry",async({page})=>{
+ await installFixture(page);await page.goto("/dashboard/vehicle");await page.getByRole("button",{name:/Specifications & configuration/}).click();const dialog=page.getByRole("dialog");await expect(dialog).toContainText("82 kWh");await expect(dialog).toContainText(/type unspecified/i);await expect(dialog.getByText("100%",{exact:true})).toHaveCount(0);await dialog.getByRole("button",{name:"Close",exact:true}).click();await expect(page.locator(".vehicle-showcase")).toContainText(primary.model);
+});

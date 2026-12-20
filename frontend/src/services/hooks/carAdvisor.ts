@@ -37,7 +37,7 @@ export function useChargingRecommendations(
 ) {
   return useQuery({
     queryKey: ["car-advisor", "recommendations", payload, userLocation],
-    queryFn: () => carAdvisorApi.getRecommendations(payload, userLocation),
+    queryFn: () => carAdvisorApi.getRecommendations(payload),
     enabled: enabled && !!userLocation,
     staleTime: 60_000, // 1 minute
   });
@@ -104,13 +104,8 @@ export function useCalculateCostEstimate() {
 
 export function useGetRecommendations() {
   return useMutation({
-    mutationFn: ({
-      payload,
-      userLocation,
-    }: {
-      payload: carAdvisorApi.RecommendationRequest;
-      userLocation: { latitude: number; longitude: number } | null;
-    }) => carAdvisorApi.getRecommendations(payload, userLocation),
+    mutationFn: (payload: Parameters<typeof carAdvisorApi.getRecommendations>[0]) =>
+      carAdvisorApi.getRecommendations(payload),
     onMutate: async () => {
       const loadingId = notify.loading("Finding charging recommendations...");
       return { loadingId };
@@ -120,8 +115,8 @@ export function useGetRecommendations() {
         notify.dismiss(context.loadingId);
       }
       notify.success(
-        "Recommendations ready",
-        "Charging stations found for your location"
+        "AI guidance ready",
+        "Review the suggestions alongside verified station listings"
       );
     },
     onError: (error, _, context) => {

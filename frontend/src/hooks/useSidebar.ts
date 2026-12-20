@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { uiStore } from "@/store";
 import { useShallow } from "zustand/react/shallow";
 
-const MOBILE_BREAKPOINT = 768;
+const MOBILE_BREAKPOINT = 1024;
 
 export function useSidebar() {
   const [userToggledSidebar, setUserToggledSidebar] = useState(false);

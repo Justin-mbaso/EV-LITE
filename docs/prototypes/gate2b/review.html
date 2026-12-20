@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EV-LITE · Gate 2B visual review</title>
+<style>
+@font-face{font-family:Inter;src:url("../../EVLiter-Workspace/EVLiter/docs/prototypes/gate2b/assets/InterVariable.woff2")}
+*{box-sizing:border-box}body{font:16px/1.4 Inter,Arial,sans-serif;margin:0;background:#f0f2f3;color:#101114}
+main{padding:clamp(12px,2.8vw,48px);max-width:3300px;margin:auto}
+header,form,figcaption,section{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{justify-content:space-between}h1{font-size:clamp(26px,2.1vw,38px);letter-spacing:-.04em;margin:6px 0}
+a{color:#0756bc;text-underline-offset:3px}header a,button{background:#111416;color:white;padding:12px 20px;text-decoration:none;border-radius:12px;font-weight:620;border:0;font-size:15px;cursor:pointer}
+.eyebrow{color:#006439;font-weight:750;letter-spacing:.08em;font-size:13px}p{margin:6px 0;color:#505861}
+form{align-items:flex-end;margin:22px 0 12px}label{display:grid;gap:6px;font-size:13px;font-weight:650;min-width:0}
+select{font:500 15px Inter,Arial;max-width:100%;height:46px;background:white;border:1px solid #858c92;padding:0 12px;border-radius:10px;color:#121519}
+button{min-height:46px}button[aria-pressed=true]{background:#006439}#stage{display:flex;gap:20px;align-items:flex-start;overflow:auto;padding-bottom:20px}
+figure{flex:1;min-width:0;max-width:var(--w);margin:0}figure img{width:100%;display:block}figcaption{justify-content:space-between;gap:4px;padding:12px 0 8px;font-weight:700;font-size:15px}
+figcaption a,section{font-size:14px;font-weight:550}
+section{margin-top:18px;padding-top:12px;border-top:1px solid #cdd2d6}
+#stage.native figure{min-width:var(--w)}
+:focus-visible{outline:3px solid #1952de;outline-offset:2px}
+@media(max-width:700px){form{display:grid;grid-template-columns:1fr 1fr;gap:8px}label:nth-child(2),label:first-child{grid-column:span 2}#stage:not(.native){flex-direction:column}#stage:not(.native) figure{width:100%;margin:auto}section{gap:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="eyebrow">EV-LITE &nbsp; / &nbsp; GATE 2B</div><h1>Visual review</h1></div><a id="prototype" href="../../EVLiter-Workspace/EVLiter/docs/prototypes/gate2b/index.html">Open prototype ↗</a></header>
+<p>Review the revised layout, compare colours on the same screen or switch desktop rail widths. All data and maps are illustrative.</p>
+<form onsubmit="return false">
+<label>Compare<select id="mode"><option value="before">Gate 2 vs Gate 2B</option><option value="paletteA">Palette A vs B</option><option value="expanded">Desktop rail</option><option value="single">All revised states</option></select></label>
+<label>Screen<select id="state"></select></label>
+<label>Viewport<select id="device"><option value="desktop">Desktop · 1536 × 1024</option><option value="tablet">Tablet · 768 × 1024</option><option value="mobile">Mobile · 390 × 844</option></select></label>
+<button id="scale" type="button" aria-pressed="false">Actual size</button>
+</form>
+<p id="note" role="status"></p>
+<div id="stage" tabindex="0" aria-label="Review screenshots"></div>
+<section>
+<a id="sheet">Open full-size comparison ↗</a><a id="long">Full page ↗</a>
+<a href="state-manifest.json">State manifest</a>
+<a href="results.json">Test results</a>
+<a href="../../EVLiter-Workspace/EVLiter/docs/prototypes/gate2b/README.md">Reviewer guide</a>
+</section>
+</main>
+<script>
+const data=/*DATA*/null;
+const el=id=>document.getElementById(id);
+const mode=el('mode'),state=el('state'),device=el('device'),stage=el('stage');
+function show(){
+ const rail=mode.value==='expanded';
+ if(rail)device.value='desktop';
+ device.disabled=rail;
+ const id=state.value,d=device.value,s=data.states[id],v=s.views[d];
+ const files=mode.value==='single'?[v.after]:[v[mode.value],v.after];
+ const names=data.modes[mode.value]||['Gate 2B · Proposed'];
+ stage.replaceChildren();
+ stage.style.setProperty('--w',data.sizes[d][0]+'px');
+ stage.scrollLeft=0;
+ files.forEach((file,i)=>{
+   const figure=document.createElement('figure'),title=document.createElement('figcaption'),link=document.createElement('a'),img=new Image();
+   title.textContent=names[i];link.href=file;link.textContent='Open PNG ↗';link.target='_blank';title.append(link);
+   img.src=file;img.alt=names[i]+' · '+s.name+' · '+d;
+   figure.append(title,img);stage.append(figure);
+ });
+ const pair=data.comparisons.find(p=>p.id===id&&p.mode===mode.value&&p.device===d);
+ el('sheet').hidden=!pair;el('sheet').href=pair?.sheet||'';
+ el('long').hidden=!v.fullPage;el('long').href=v.fullPage||'';
+ el('prototype').hash=id;
+ el('note').textContent=mode.value==='before'?'The revised view uses palette B. The original captures retain the Gate 2 toolbar and fixture names.':mode.value==='paletteA'?'Same layout and typeface. Palette B remains an option for review.':rail?'Both rails keep Home, Vehicle and Activity.':'Select any of the 45 states to inspect the proposed treatment.';
+}
+function options(){
+ const old=state.value;state.replaceChildren();
+ for(const [id,s] of Object.entries(data.states)){
+   if(mode.value==='single'||s.views.desktop[mode.value]) state.add(new Option(s.name,id));
+ }
+ if([...state.options].some(o=>o.value===old))state.value=old;show();
+}
+mode.onchange=options;state.onchange=device.onchange=show;
+el('scale').onclick=()=>{const actual=stage.classList.toggle('native');el('scale').setAttribute('aria-pressed',actual);el('scale').textContent=actual?'Fit to view':'Actual size'};
+if(data)options();
+else document.body.innerHTML='<main><h1>EV-LITE · Visual review</h1><p><a href="../../../../../EVLiter-QA-Evidence/gate2b-2026-12-16/index.html">Open the generated gallery</a> · <a href="index.html">Open prototype</a></p></main>';
+</script>
+</body></html>

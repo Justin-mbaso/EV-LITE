@@ -16,14 +16,14 @@ export function MetricCard({
   className = "",
 }: MetricCardProps) {
   return (
-    <div className={`p-6 border border-gray-200 rounded-lg ${className}`}>
-      <div className="flex items-center space-x-3">
-        <div className="p-2 bg-gray-100 rounded-lg">{icon}</div>
+    <div className={`rounded-2xl border border-slate-200/90 bg-white p-4 shadow-[0_2px_8px_rgba(15,23,42,0.035)] sm:p-5 ${className}`}>
+      <div className="flex items-start gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-ev-green">{icon}</div>
         <div className="flex-1 min-w-0">
-          <p className="text-2xl font-light text-gray-900">{value}</p>
-          <p className="text-sm text-gray-500">{label}</p>
+          <p className="text-xl font-bold tracking-tight text-ev-navy sm:text-2xl">{value}</p>
+          <p className="mt-1 text-sm font-semibold text-slate-700">{label}</p>
           {subtitle && (
-            <p className="text-xs text-gray-400 mt-0.5">{subtitle}</p>
+            <p className="mt-1 text-xs text-slate-400">{subtitle}</p>
           )}
         </div>
       </div>
