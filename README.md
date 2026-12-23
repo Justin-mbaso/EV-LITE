@@ -25,7 +25,7 @@ EV-LITE/
   .gitignore
 ```
 
-Frontend: React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind, Radix UI and Mapbox GL JS. Backend: Node.js, TypeScript/tsx, Express, Mongoose/MongoDB, Zod, bcryptjs, JWT and the existing OpenAI SDK. Authentication, API modules, catalogue services and server-authoritative session integrity retain the original architecture. There is no root package workspace or additional dependency manager; each application retains its package-lock.json.
+Frontend: React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind, Radix UI and Mapbox GL JS. Backend: Node.js, TypeScript/tsx, Express, Mongoose/MongoDB, Zod, bcryptjs, JWT and the existing OpenAI SDK. Authentication, API modules, catalogue services and server-authoritative session integrity retain the original architecture. The root package provides a dependency-free development launcher; each application retains its package-lock.json.
 
 ## Requirements and installation
 
@@ -42,30 +42,24 @@ The integration checks in this migration reused existing installed dependencies 
 
 ## Isolated local environment
 
+**Normal startup:** from this consolidated repository run `npm.cmd run dev`, then open **http://localhost:5175** (backend **http://localhost:3001**). See [LOCAL_DEVELOPMENT.md](docs/LOCAL_DEVELOPMENT.md) for configuration and conflict handling. Do not start the preserved original repositories. The separate commands below are for diagnosis, not parallel application instances.
+
 1. Create a MongoDB database user restricted to **readWrite on evliter_dev**, and allow only the necessary development IP in Atlas. Do not use an administrator/production database user.
 2. Copy `backend/.env.example` to `backend/.env.development.local` locally. Enter the restricted URI, a strong development JWT secret and the existing OpenAI configuration in your editor. Never paste secrets into chat or shell history.
 3. Copy `frontend/.env.example` to `frontend/.env.local`. Set the loopback API base URL and, if required, a restricted **public** Mapbox browser token. Browser VITE_ values are public after compilation; never place private provider or database credentials there.
 4. Keep all actual environment files ignored. Templates contain no usable credentials. No database or environment migration is performed by this repository.
 
 ```powershell
-cd backend
-npm.cmd run dev:isolated -- --self-test
-npm.cmd run dev:isolated -- --check
-npm.cmd run dev:isolated
+# From the consolidated EV-LITE root
+npm.cmd run dev:check
+npm.cmd run dev
 ```
 
 The launcher must confirm `Database: evliter_dev` from the actual Mongoose connection. `/health` alone does not prove database identity. The launcher fails closed on missing configuration, wrong database or wrong mode, and does not inherit another MongoDB URI. Its only standard-file fallback is an explicit allowlist of OpenAI settings. It does not disable TLS. A bounded process-local DNS fallback is available when the system SRV resolver fails; machine DNS and Atlas access rules are unchanged.
 
 The legacy `backend npm run dev` reads the original-style .env and is **not** the isolated command. Use `dev:isolated` for local acceptance. The copied standard launcher is retained for compatibility and is never used to select an unknown database during testing.
 
-Then, in a second terminal:
-
-```powershell
-cd frontend
-npm.cmd run dev -- --host 127.0.0.1 --port 5173 --strictPort --configLoader runner
-```
-
-Use the actual port printed by Vite. Its API target must match the isolated backend port. Restart Vite after changing public environment configuration. Gate 11's separate review instances use frontend port 5175 and backend port 3001, leaving the original instances running.
+The historical Gate 11 review used separate processes and left original instances running. That procedure is superseded by the unified root command above, which fixes frontend port 5175 and backend port 3001 and waits for real database readiness. Do not rely on Vite automatically picking a free port.
 
 For local verification only, `EVLITE_DEV_ENV_FILE` may explicitly reference an existing private isolated file outside this repository, `EVLITE_OPENAI_ENV_FILE` may reference the existing provider settings file, and `EVLITE_DEV_PORT` may choose an unused unprivileged port. The same database/mode checks still apply; provider-file MongoDB settings are never copied into the child. Paths and overrides are process-only. Normal clones can use the default ignored files above. No secrets need to be duplicated for verification.
 
@@ -95,8 +89,8 @@ Production uses externally managed secrets and explicit database selection. Do n
 cd frontend
 npm.cmd run lint
 node node_modules/typescript/bin/tsc -p tsconfig.app.json --noEmit --pretty false
-npm.cmd run build -- --configLoader runner
-$env:EVLITE_QA_BASE_URL = 'http://127.0.0.1:5173'
+npm.cmd run build -- --configLoader native
+$env:EVLITE_QA_BASE_URL = 'http://localhost:5175'
 npm.cmd run test:e2e
 
 # Backend
@@ -110,8 +104,25 @@ npm.cmd run test:sessions:integration
 
 Browser tests reuse an already-running frontend; they do not start duplicate servers. Installed Edge is the default. An explicitly supplied `EVLITE_QA_CDP_URL` may reuse a dedicated QA Chrome/Edge profile, never a personal browser session. Evidence is written to the sibling EVLiter-QA-Evidence directory, not public assets. Live database/browser acceptance is opt-in and requires fresh isolation proof; skipped opt-in tests are not evidence of live success. Never save authenticated storage state or credentials into source. See tests and the session reports for exact opt-in flags.
 
+Production frontend builds require an explicit HTTPS `VITE_API_BASE_URL` ending in `/api`; the loopback development value is deliberately rejected. Supply the intended deployment value through the build environment, following [DEPLOYMENT.md](docs/DEPLOYMENT.md). Compilation with a synthetic HTTPS address verifies the build only, not a deployed API connection.
+
 ## History and publication
 
 The original frontend's 20 commits and backend's 11 commits were scanned before local import and preserved as ancestors with original commit IDs/authorship. Two import merge commits place their trees under frontend/ and backend/; subsequent commits transfer the approved uncommitted application and Gate 11 refinements. No original repository branch, remote or working file was changed.
 
-Original upstream attribution is retained in [history provenance](docs/HISTORY_PROVENANCE.md). No root remote is configured. Review the Gate 11 security report and local commits first. Creating a GitHub destination, setting visibility, pushing or deploying requires the owner's explicit authorization. Retained upstream history and third-party assets also require a publication-rights/license review; no new license grant is assumed.
+Original upstream attribution is retained in [history provenance](docs/HISTORY_PROVENANCE.md). The canonical remote is `https://github.com/Justin-mbaso/EV-LITE`, branch `main`. Review the current release report and staged changes before publication. No new commit, push or deployment is authorized by the current preparation task. Retained upstream history and third-party assets still require the documented publication-rights/license review; no new license grant is assumed.
+
+
+## Consolidated deployment preparation
+
+The canonical development application remains `npm.cmd run dev` from this root: frontend `http://localhost:5175`, isolated backend `http://localhost:3001`, database `evliter_dev`. Private environment files and the existing launcher remain local and unchanged.
+
+Two Vercel projects are prepared, with roots `frontend` (Vite) and `backend` (Express), Node 24 and independent `npm ci` / `npm run build` commands. See [deployment settings and environment names](docs/DEPLOYMENT.md). No deployment or production connection has been performed. Production builds require an explicit HTTPS backend API; production never loads local dotenv files.
+
+The 22 source-labelled Nigerian listings remain. The Awolowo address is retained as a research lead pending the existing Jara duplicate-or-relocation check. Locations, charging-facility claims, public access and live availability remain separate; see [station source review](docs/STATION_COVERAGE.md). Get directions opens the in-app navigation page. External maps require an explicit secondary choice; failed road routes never become straight lines.
+
+The original 853-target image inventory has 28 covered configurations. The combined inventory now has 854 identities and 29 covered configurations because QA added one untrimmed identity that reuses an existing static photo. Exact, representative-year and compatible-generation coverage are reported separately in [image operations](docs/VEHICLE_IMAGE_OPERATIONS.md) and [the configuration inventory](docs/VEHICLE_IMAGE_COVERAGE.csv). Complete coverage is not claimed. Dynamic production storage/migration remains blocked until capacity is confirmed; temporary serverless disk is never treated as durable storage.
+
+New Mapbox requests are blocked for this acceptance session under the owner's latest usage instruction. Simulated/intercepted navigation tests are not live-road or physical-GPS verification. Readiness limitations and current checks are documented in [the consolidated report](docs/RELEASE_READINESS_REPORT.md).
+
+`node scripts/check-import-case.mjs` checks relative/aliased source-import casing without installing a Linux runtime. `.github/workflows/checks.yml` prepares real Ubuntu clean-install checks; that workflow has not been executed or published here. Saved recognition history now requires authentication and owner-scoped reads; provider-backed identification POSTs also require authentication; active UI callers already provide it. Anonymous external clients must sign in.

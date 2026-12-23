@@ -1,30 +1,37 @@
 import mongoose from "mongoose";
 import { colors, logger, symbols } from "./logger.js";
+import { isServerlessRuntime, isProductionRuntime } from "./runtime.js";
 
 let isConnected = false;
 let listenersRegistered = false;
+let connectionPromise: Promise<typeof mongoose.connection> | null = null;
 
 export async function connectToDatabase(uri?: string) {
   const mongoUri = uri || process.env.MONGODB_URI;
   if (!mongoUri) {
     throw new Error("MONGODB_URI not set");
   }
+  if (isProductionRuntime() && !process.env.MONGODB_DB?.trim()) throw new Error("An explicit production database is required");
 
   if (isConnected && mongoose.connection.readyState === 1) {
+    if (process.env.MONGODB_DB && mongoose.connection.db?.databaseName !== process.env.MONGODB_DB) throw new Error("Database identity does not match the configured database");
     return mongoose.connection;
   }
+  if (connectionPromise) return connectionPromise;
 
   mongoose.set("strictQuery", true);
 
+  const serverless = isServerlessRuntime();
   const connectionOptions = {
     dbName: process.env.MONGODB_DB || undefined,
-    serverSelectionTimeoutMS: 30000, // 30 seconds - wait longer for server selection
-    socketTimeoutMS: 45000, // 45 seconds - wait longer for socket operations
-    connectTimeoutMS: 30000, // 30 seconds - wait longer for initial connection
+    serverSelectionTimeoutMS: serverless ? 10000 : 30000,
+    socketTimeoutMS: serverless ? 10000 : 45000,
+    connectTimeoutMS: serverless ? 10000 : 30000,
     retryWrites: true,
     retryReads: true,
-    maxPoolSize: 10, // Maintain up to 10 socket connections
-    minPoolSize: 2, // Maintain at least 2 socket connections
+    maxPoolSize: serverless ? 5 : 10,
+    minPoolSize: serverless ? 0 : 2,
+    ...(serverless ? { maxIdleTimeMS: 60000, autoIndex: false } : {}),
     heartbeatFrequencyMS: 10000, // Check server status every 10 seconds
   };
 
@@ -34,7 +41,8 @@ export async function connectToDatabase(uri?: string) {
   );
 
   try {
-    await mongoose.connect(mongoUri, connectionOptions);
+    connectionPromise = mongoose.connect(mongoUri, connectionOptions).then(() => mongoose.connection);
+    await connectionPromise;
   } catch (error) {
     const details =
       error && typeof error === "object"
@@ -61,6 +69,8 @@ export async function connectToDatabase(uri?: string) {
       }
     );
     throw error;
+  } finally {
+    connectionPromise = null;
   }
   isConnected = true;
 
@@ -100,7 +110,7 @@ export async function connectToDatabase(uri?: string) {
 }
 
 export function getDbConnection() {
-  if (!isConnected) {
+  if (!isConnected || mongoose.connection.readyState !== 1) {
     throw new Error("Database not connected. Call connectToDatabase() first.");
   }
   return mongoose.connection;

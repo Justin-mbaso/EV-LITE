@@ -13,6 +13,8 @@ export const VEHICLE_CONNECTOR_TYPES = [
   "CHAdeMO",
   "Type1",
   "GB/T",
+  "GB/T AC",
+  "GB/T DC",
   "NACS",
 ] as const;
 

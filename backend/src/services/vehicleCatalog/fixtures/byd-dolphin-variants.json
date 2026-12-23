@@ -1,0 +1,308 @@
+{
+  "version": "v1.24.0",
+  "vehicles": [
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "byd",
+        "name": "BYD"
+      },
+      "model": {
+        "slug": "dolphin",
+        "name": "Dolphin"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "premium",
+        "name": "Premium"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "fwd",
+        "system_power_kw": 150.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 150.0
+          }
+        ]
+      },
+      "battery": {
+        "manufacturer": "BYD",
+        "chemistry": "lfp",
+        "pack_capacity_kwh_gross": 60.48,
+        "pack_capacity_kwh_net": 60.0,
+        "thermal_management": "liquid",
+        "warranty": {
+          "years": 8,
+          "distance_km": 150000,
+          "capacity_retention_percent": 70.0
+        }
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3,
+          "frequency_hz": 60.0
+        },
+        "dc": {
+          "max_power_kw": 80.0,
+          "architecture_voltage_class": "400v"
+        },
+        "protocols": {
+          "dc": [
+            "iso_15118_2"
+          ],
+          "plug_and_charge": false
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "wltp",
+            "range_km": 427.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "BYD Australia Official Website - Dolphin Premium 2023",
+          "url": "https://www.byd.com/au/car/dolphin",
+          "accessed_at": "2025-12-28T00:00:00Z"
+        },
+        {
+          "type": "community",
+          "title": "EV Central Australia - BYD Dolphin Specifications",
+          "url": "https://evcentral.com.au/",
+          "accessed_at": "2025-12-28T00:00:00Z"
+        }
+      ],
+      "unique_code": "byd:dolphin:2023:dolphin_extended_range",
+      "variant": {
+        "slug": "extended_range",
+        "name": "Extended Range",
+        "kind": "battery_upgrade"
+      },
+      "markets": [
+        "BR",
+        "DE",
+        "FR",
+        "IT",
+        "PT",
+        "GB",
+        "CN",
+        "AU",
+        "NZ",
+        "TH",
+        "SG",
+        "MX"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "hatchback",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4290.0,
+        "width_mm": 1770.0,
+        "height_mm": 1550.0,
+        "wheelbase_mm": 2700.0
+      },
+      "weights": {
+        "curb_weight_kg": 1520.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 7.0,
+        "top_speed_kmh": 160.0
+      },
+      "pricing": {
+        "msrp": [
+          {
+            "currency": "BRL",
+            "amount": 189800.0,
+            "country": "BR",
+            "year": 2023
+          }
+        ]
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "byd",
+        "name": "BYD"
+      },
+      "model": {
+        "slug": "dolphin",
+        "name": "Dolphin"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "standard",
+        "name": "Standard"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "fwd",
+        "system_power_kw": 70.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 70.0
+          }
+        ]
+      },
+      "battery": {
+        "manufacturer": "BYD",
+        "chemistry": "lfp",
+        "pack_capacity_kwh_gross": 44.9,
+        "pack_capacity_kwh_net": 44.0,
+        "thermal_management": "liquid",
+        "warranty": {
+          "years": 8,
+          "distance_km": 150000,
+          "capacity_retention_percent": 70.0
+        }
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 7.0,
+          "phases": 1,
+          "frequency_hz": 60.0
+        },
+        "dc": {
+          "max_power_kw": 60.0,
+          "architecture_voltage_class": "400v"
+        },
+        "protocols": {
+          "dc": [
+            "iso_15118_2"
+          ],
+          "plug_and_charge": false
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "wltp",
+            "range_km": 340.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "BYD Brazil Official Website - Dolphin",
+          "url": "https://www.byd.com/br",
+          "accessed_at": "2025-12-25T00:00:00Z"
+        },
+        {
+          "type": "oem",
+          "title": "BYD Europe Official Website - Dolphin",
+          "url": "https://www.byd.com/eu/car/dolphin.html",
+          "accessed_at": "2025-12-25T00:00:00Z"
+        },
+        {
+          "type": "oem",
+          "title": "BYD UK Official Website - Dolphin",
+          "url": "https://www.byd.com/en/car/dolphin",
+          "accessed_at": "2025-12-25T00:00:00Z"
+        },
+        {
+          "type": "oem",
+          "title": "BYD Germany Official Website - Dolphin",
+          "url": "https://www.byd.com/de/car/dolphin",
+          "accessed_at": "2025-12-25T00:00:00Z"
+        },
+        {
+          "type": "oem",
+          "title": "BYD Australia Official Website - Dolphin",
+          "url": "https://www.byd.com/au/car/dolphin",
+          "accessed_at": "2025-12-25T00:00:00Z"
+        },
+        {
+          "type": "oem",
+          "title": "BYD China Official Website - Dolphin",
+          "url": "https://www.byd.com/cn/car/dolphin",
+          "accessed_at": "2025-12-25T00:00:00Z"
+        }
+      ],
+      "unique_code": "byd:dolphin:2023:dolphin",
+      "markets": [
+        "BR",
+        "DE",
+        "FR",
+        "IT",
+        "PT",
+        "GB",
+        "CN",
+        "AU",
+        "NZ",
+        "TH",
+        "SG",
+        "MX"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "hatchback",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4290.0,
+        "width_mm": 1770.0,
+        "height_mm": 1550.0,
+        "wheelbase_mm": 2700.0
+      },
+      "weights": {
+        "curb_weight_kg": 1405.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 10.9,
+        "top_speed_kmh": 150.0
+      },
+      "pricing": {
+        "msrp": [
+          {
+            "currency": "BRL",
+            "amount": 189800.0,
+            "country": "BR",
+            "year": 2023
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,8 +1,12 @@
+import { vehicleImageCandidates } from "@/utils/vehicleImages";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { VehicleImage } from "@/components/vehicles/VehicleImage";
+import { imageBackendUrl } from "@/services/api/modules/vehicleImages";
+import { VehicleIdentitySuggestions } from "@/components/vehicles/VehicleIdentitySuggestions";
+import { useVehicleIdentityInputs } from "@/services/hooks/vehicleIdentityInputs";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Battery,
@@ -41,6 +45,7 @@ const vinSchema = z.object({
 });
 
 const modelSchema = z.object({
+  trim: z.string().trim().max(120).optional(),
   make: z.string().min(1, "Make is required"),
   model: z.string().min(1, "Model is required"),
   year: z
@@ -64,7 +69,7 @@ function candidateLabel(candidate: VehicleSpecificationCandidate): string {
       ? candidate.identity.variant
       : undefined
   );
-  return [variant, candidate.identity.batteryConfiguration, candidate.identity.drivetrain?.toUpperCase()]
+  return [variant, candidate.identity.batteryConfiguration, candidate.identity.drivetrain?.toUpperCase(), candidate.identity.markets.length ? `Market: ${candidate.identity.markets.join(", ")}` : "Market unknown"]
     .filter(Boolean)
     .join(" · ") || "Configuration details not provided";
 }
@@ -101,6 +106,10 @@ export default function AiCarRecognitionPage() {
 
   const modelForm = useForm<ModelFormData>({
     resolver: zodResolver(modelSchema),
+  });
+  const identityInputs = useVehicleIdentityInputs({ make: modelForm.watch("make") ?? "", model: modelForm.watch("model") ?? "", year: Number.isFinite(modelForm.watch("year")) ? String(modelForm.watch("year")) : "", trim: modelForm.watch("trim") ?? "" }, (field, value) => {
+    if (field === "year") modelForm.setValue("year", value ? Number(value) : NaN);
+    else modelForm.setValue(field, value);
   });
 
   // Derived state from queries
@@ -230,6 +239,7 @@ export default function AiCarRecognitionPage() {
               </TabsContent>
 
               <TabsContent value="model" className="mt-6">
+                <VehicleIdentitySuggestions prefix="recognition" controller={identityInputs} />
                 <form
                   onSubmit={modelForm.handleSubmit(handleModelSubmit)}
                   className="space-y-6"
@@ -243,9 +253,11 @@ export default function AiCarRecognitionPage() {
                     </Label>
                     <Input
                       id="make"
+                      list="recognition-makes"
                       placeholder="e.g., Tesla, BMW, Nissan"
                       className="mt-2 border-gray-200 focus:border-gray-400"
                       {...modelForm.register("make")}
+                      {...identityInputs.input("make", modelForm.register("make"))}
                       disabled={loading}
                     />
                     {modelForm.formState.errors.make && (
@@ -264,9 +276,11 @@ export default function AiCarRecognitionPage() {
                     </Label>
                     <Input
                       id="model"
+                      list="recognition-models"
                       placeholder="e.g., Model 3, i3, Leaf"
                       className="mt-2 border-gray-200 focus:border-gray-400"
                       {...modelForm.register("model")}
+                      {...identityInputs.input("model", modelForm.register("model"))}
                       disabled={loading}
                     />
                     {modelForm.formState.errors.model && (
@@ -285,10 +299,12 @@ export default function AiCarRecognitionPage() {
                     </Label>
                     <Input
                       id="year"
+                      list="recognition-years"
                       type="number"
                       placeholder="2023"
                       className="mt-2 border-gray-200 focus:border-gray-400"
                       {...modelForm.register("year", { valueAsNumber: true })}
+                      {...identityInputs.input("year", modelForm.register("year", { valueAsNumber: true }))}
                       disabled={loading}
                     />
                     {modelForm.formState.errors.year && (
@@ -297,6 +313,8 @@ export default function AiCarRecognitionPage() {
                       </p>
                     )}
                   </div>
+
+                  <div><Label htmlFor="recognition-trim">Trim (optional)</Label><Input id="recognition-trim" list="recognition-trims" {...modelForm.register("trim")} {...identityInputs.input("trim", modelForm.register("trim"))} disabled={loading} /></div>
 
                   <Button
                     type="submit"
@@ -330,18 +348,14 @@ export default function AiCarRecognitionPage() {
             {carInfo ? (
               <div className="space-y-6">
                 {/* Car Image */}
-                {carInfo.imageUrl && (
+                {(
                   <VehicleImage
-                    candidates={[{
-                      url: carInfo.imageUrl,
-                      alt: `AI-generated illustration of ${carInfo.year} ${carInfo.make} ${carInfo.model}`,
-                      source: "recognition",
-                    }]}
+                    identity={carInfo}
+                candidates={vehicleImageCandidates(carInfo, carInfo.imageUrl)}
                     className="relative aspect-[16/9] w-full rounded-2xl bg-[radial-gradient(ellipse_at_52%_56%,#e5efeb_0%,#f1f5f3_58%,#f8faf9_100%)] sm:rounded-3xl"
                     imageClassName="absolute inset-0 size-full object-cover object-[center_52%]"
                     imageFit="cover"
                     captionClassName="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#101820]/90 via-[#101820]/30 to-transparent px-4 pb-3 pt-12 text-left text-xs font-medium text-white sm:px-5 sm:pb-4"
-                    captionOverride="AI-generated illustration · not a verified photograph or exact-trim image"
                     emptyTitle="Recognition image unavailable"
                     emptyDescription="Vehicle details remain available below."
                   />
@@ -570,6 +584,7 @@ export default function AiCarRecognitionPage() {
             </div>
           ) : (
             <div className="space-y-3">
+              <a className="text-xs underline" href={imageBackendUrl("/vehicle-image-credits")} target="_blank" rel="noreferrer">Model image credits</a>
               {recognitionHistory.map((recognition) => {
                 const isSelected =
                   carInfo?.vin === recognition.vin &&
@@ -649,18 +664,15 @@ export default function AiCarRecognitionPage() {
                           )}
                           <div className="flex items-center gap-1">
                             <span className="text-xs bg-gray-100 px-1.5 py-0.5 rounded">
-                              {(recognition.confidence * 100).toFixed(0)}%
+                              {recognition.identificationSource === "catalogue" ? "Catalogue" : recognition.identificationSource === "nhtsa-vpic" ? "VIN registry" : `${(recognition.confidence * 100).toFixed(0)}%`}
                             </span>
                           </div>
                         </div>
                       </div>
-                      {recognition.imageUrl && (
+                      {(
                         <VehicleImage
-                          candidates={[{
-                            url: recognition.imageUrl,
-                            alt: `Recognition illustration for ${recognition.year} ${recognition.make} ${recognition.model}`,
-                            source: "recognition",
-                          }]}
+                          identity={recognition}
+                candidates={vehicleImageCandidates(recognition, recognition.imageUrl)}
                           className="relative ml-4 size-20 shrink-0 rounded-xl bg-slate-950 sm:size-24"
                           imageClassName="absolute inset-0 size-full object-cover"
                           imageFit="cover"

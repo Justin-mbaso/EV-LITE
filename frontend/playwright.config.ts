@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { defineConfig } from "@playwright/test";
 
-const evidenceRoot = path.resolve(process.cwd(), "..", "..", "EVLiter-QA-Evidence");
+const evidenceRoot = process.env.EVLITE_QA_EVIDENCE_ROOT ? path.resolve(process.env.EVLITE_QA_EVIDENCE_ROOT) : path.resolve(process.cwd(), "..", "..", "EVLiter-QA-Evidence");
 const evidenceDirectoryValue = process.env.EVLITE_QA_EVIDENCE_DIR;
 if (!evidenceDirectoryValue) {
   throw new Error("Run E2E checks with `npm run test:e2e` to create a unique evidence directory.");
@@ -30,7 +30,7 @@ export default defineConfig({
     ["json", { outputFile: path.join(evidenceDirectory, "playwright-report.json") }],
   ],
   use: {
-    baseURL: process.env.EVLITE_QA_BASE_URL || "http://localhost:5173",
+    baseURL: process.env.EVLITE_QA_BASE_URL || "http://localhost:5175",
     browserName: "chromium",
     channel: "msedge",
     headless: true,

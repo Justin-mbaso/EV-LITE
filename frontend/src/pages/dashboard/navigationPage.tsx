@@ -12,6 +12,7 @@ import type { MapViewport } from "@/types/map";
 import {
   distanceBetweenPoints,
   measureRouteProgress,
+  hasValidCoordinates,
   pointAlongRoute,
 } from "@/utils/navigationGeometry";
 import {
@@ -34,10 +35,9 @@ import {
 
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { NavigationRouteSetup } from "@/components/navigation/NavigationRouteSetup";
 import { StatusLabel } from "@/components/ui/feedback";
-import { chargingStationsApi } from "@/services/api/modules/chargingStations";
-import { requestNavigationLocation } from "@/services/navigation/location";
 import { useResolvedPrimaryVehicle } from "@/services/hooks/resolvedVehicle";
 
 const DEVIATION_THRESHOLD_METERS = 85;
@@ -73,28 +73,15 @@ function makeDemoDeviation(location: LocationData): LocationData {
 }
 
 export default function NavigationPage() {
+  const [parameters] = useSearchParams();
+  const stationId = parameters.get("station");
+  return stationId ? <NavigationRouteSetup key={stationId} stationId={stationId} /> : <ActiveNavigationPage />;
+}
+
+function ActiveNavigationPage() {
   const navigate = useNavigate();
-  const { plan, clearPlan, restoreId, selectStation, setPlan } = useNavigationSession();
+  const { plan, clearPlan, restoreId, setPlan } = useNavigationSession();
   const resolved = useResolvedPrimaryVehicle();
-  const [restoring,setRestoring] = useState(false);
-  const [restoreError,setRestoreError] = useState("");
-  const restoreJourney = async () => {
-    if (!restoreId || restoring) return;
-    setRestoring(true);setRestoreError("");
-    try {
-      const response = await chargingStationsApi.getCompany();
-      const station = response.uiStations.find(s=>s.id===restoreId);
-      if (!station) throw new Error("That stop is no longer available.");
-      selectStation(station);
-      if(station.listingStatus==="demonstration") { navigate("/dashboard/home", {replace:true}); return; }
-      const position = await requestNavigationLocation();
-      const route = await calculateLiveNavigationRoute(position,{latitude:station.latitude,longitude:station.longitude});
-      // Fresh preview requires another deliberate Start action. Never resume guidance automatically.
-      setPlan({station,route});
-      navigate("/dashboard/home", {replace:true,state:{showRoutePreview:true}});
-    } catch(e){setRestoreError(e instanceof Error?e.message:"Couldn’t restore your journey.");}
-    finally {setRestoring(false);}
-  };
   const [route, setRoute] = useState<NavigationRoutePlan | null>(plan?.route ?? null);
   const [position, setPosition] = useState<NavigationPosition | LocationData | null>(null);
   const [progressFraction, setProgressFraction] = useState(0);
@@ -113,12 +100,14 @@ export default function NavigationPage() {
   const lastRerouteAt = useRef(0);
   const rerouteInFlight = useRef(false);
   const rerouteController = useRef<AbortController | null>(null);
+  const lastLocationAt = useRef(0);
 
   useEffect(() => {
     if (!plan) return;
     rerouteController.current?.abort();
     rerouteController.current = null;
     rerouteInFlight.current = false;
+    lastLocationAt.current = 0;
     setRoute(plan.route);
     setPosition(plan.route.source === "demo" ? plan.route.origin : null);
     setProgressFraction(0);
@@ -138,7 +127,8 @@ export default function NavigationPage() {
     setLocationStatus("acquiring");
     const controller = rerouteController;
     const stop = watchNavigationLocation((nextPosition) => {
-      if (Date.now()-nextPosition.timestamp>20000) { setLocationStatus("lost"); return; }
+      if (!hasValidCoordinates(nextPosition.latitude, nextPosition.longitude) || !Number.isFinite(nextPosition.timestamp) || Date.now()-nextPosition.timestamp>20000 || nextPosition.timestamp>Date.now()+5000 || !Number.isFinite(nextPosition.accuracyMeters) || nextPosition.accuracyMeters<0) { setLocationStatus("lost"); return; }
+      lastLocationAt.current = nextPosition.timestamp;
       setPosition(nextPosition);
       if (nextPosition.accuracyMeters > LOCATION_ACCURACY_LIMIT_METERS) {
         setLocationStatus("low-accuracy");
@@ -152,6 +142,7 @@ export default function NavigationPage() {
       setProgressMeters(progress.progressFraction * route.distanceMeters);
 
       if (nextPosition.accuracyMeters <= ARRIVAL_THRESHOLD_METERS &&
+          distanceBetweenPoints(nextPosition, route.destination) <= ARRIVAL_THRESHOLD_METERS &&
           distanceBetweenPoints(nextPosition, route.snappedDestination ?? route.destination) <= ARRIVAL_THRESHOLD_METERS) {
         setHasArrived(true);
         setProgressFraction(1);
@@ -204,6 +195,13 @@ export default function NavigationPage() {
   }, [hasArrived, isPaused, locationRetryCount, plan, route]);
 
   useEffect(() => () => rerouteController.current?.abort(), []);
+  useEffect(() => {
+    if (!route || route.source === "demo" || isPaused || hasArrived) return;
+    const timer = window.setInterval(() => {
+      if (lastLocationAt.current && Date.now() - lastLocationAt.current > 20000) setLocationStatus("lost");
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [route, isPaused, hasArrived]);
 
   const stepState = useMemo(
     () => route ? calculateStepState(route, progressMeters) : null,
@@ -279,8 +277,7 @@ export default function NavigationPage() {
 
   if (!plan || !route) return <section className="consumer-page navigation-recovery"><h1>{restoreId?"Resume your journey?":"Choose a station"}</h1>
     <p>{restoreId?"Update your route from your current location.":"Find a stop on Home to preview a route."}</p>
-    {restoreError&&<p role="alert" className="action-error">{restoreError}</p>}
-    {restoreId&&<Button disabled={restoring} onClick={()=>void restoreJourney()}>{restoring?"Updating route…":"Update route"}</Button>}
+    {restoreId&&<Button onClick={()=>navigate(`/dashboard/navigation?station=${encodeURIComponent(restoreId)}`,{replace:true})}>Update route</Button>}
     <Button variant="secondary" onClick={()=>navigate("/dashboard/home",{replace:true})}>Back to Home</Button></section>;
 
   const demo = route.source === "demo";
@@ -306,7 +303,7 @@ export default function NavigationPage() {
       {isRerouting&&<p role="status">Updating route…</p>}
       <div className="guidance-stats"><div><strong>{hasArrived?"At your stop":formatNavigationDuration(remainingDuration)}</strong><p>{hasArrived?"Arrival estimate":formatNavigationDistance(remainingMeters)+" · "+(demo?"Demo estimate":"ETA "+formatArrivalTime(remainingDuration))}</p></div><Button variant="secondary" onClick={endNavigation}>End navigation</Button></div>
       {hasArrived?<><p className="arrival-note">Check the entrance and charger in person.</p><p className="text-sm">{resolved.profile?.year} {resolved.profile?.make} {resolved.profile?.model}</p>
-        <Button className="w-full" onClick={()=>{clearPlan();navigate(`/dashboard/charging?station=${encodeURIComponent(plan.station.id)}`)}}>Start session</Button></>
+        <Button className="w-full" onClick={()=>{clearPlan();navigate(`/dashboard/charging?station=${encodeURIComponent(plan.station.id)}${resolved.profile?.id?`&vehicle=${encodeURIComponent(resolved.profile.id)}`:""}`)}}>Start session</Button></>
       :demo?<details><summary>Demo controls</summary><div className="flex flex-wrap gap-2"><Button size="sm" onClick={advanceDemo} disabled={isPaused}>Advance demo</Button><Button size="sm" variant="secondary" onClick={simulateDemoReroute}>Simulate deviation</Button><Button size="sm" variant="ghost" onClick={()=>setIsPaused(v=>!v)}>{isPaused?"Resume demo":"Pause demo"}</Button></div><p>Simulated path and movement. Not live road guidance.</p></details>
       :<Button variant="ghost" className="w-full" onClick={()=>{setIsPaused(v=>!v);setLocationError(null)}}>{isPaused?<Play />:<Pause />}{isPaused?"Resume navigation":"Pause navigation"}</Button>}
     </section>

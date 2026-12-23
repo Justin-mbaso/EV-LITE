@@ -1,9 +1,9 @@
+import { vehicleImageIdentity, vehicleReferenceImage } from "@/utils/vehicleImages";
 import { useMemo } from "react";
 import { useAuth } from "@/context/AuthContext";
 import type { CarRecognitionHistory } from "@/services/api/modules/carRecognition";
 import type {
   VehicleSpecificationCandidate,
-  VehicleModelImage,
 } from "@/services/api/modules/vehicleSpecifications";
 import type { VehicleProfile } from "@/services/api/modules/vehicles";
 import { useCarRecognitionHistory } from "./carRecognition";
@@ -11,6 +11,7 @@ import { usePrimaryVehicle } from "./vehicles";
 import { useVehicleSpecification } from "./vehicleSpecifications";
 import { normalizeVehicleConnector } from "@/utils/connectors";
 import { vehicleCatalogueProviderLabel } from "@/utils/vehicleCatalog";
+import { useVehicleImage } from "./vehicleImages";
 
 export type VehicleDataSource = "profile" | "catalogue" | "recognition" | "unavailable";
 
@@ -29,9 +30,12 @@ export type ResolvedVehicleConnector = {
 export type ResolvedVehicleImage = {
   url: string;
   alt: string;
-  source: "catalogue" | "recognition" | "representative";
+  source: "catalogue" | "recognition" | "representative" | "licensed";
   license?: string;
   sourceUrl?: string;
+  credit?: string;
+  licenseUrl?: string;
+  modelReference?: boolean;
 };
 
 export type ResolvedPrimaryVehicle = {
@@ -187,66 +191,21 @@ function resolveConnectors(
   return [...byStandard.values()];
 }
 
-function catalogueImages(
-  catalogue: VehicleSpecificationCandidate | null,
-  perspective: "front" | "rear"
-): ResolvedVehicleImage[] {
-  const images = catalogue?.images ?? [];
-  const ordered = [
-    ...images.filter((image) => image.perspective === perspective),
-    ...images.filter((image) => image.perspective !== perspective),
-  ];
-  return ordered.map((image: VehicleModelImage) => ({
-    url: image.url,
-    alt: image.alt,
-    source: "catalogue",
-    license: image.license,
-    sourceUrl: image.sourceUrl,
-  }));
-}
-
-function resolveImages(
+export function resolveVehicleImages(
   profile: VehicleProfile | null,
   catalogue: VehicleSpecificationCandidate | null,
-  recognition: CarRecognitionHistory | null,
   perspective: "front" | "rear"
 ): ResolvedVehicleImage[] {
   if (!profile) return [];
-  const identity = [profile.year, profile.make, profile.model].join(" ");
-  const images = catalogueImages(catalogue, perspective);
-
-  const hasTeslaModel3Cutout =
-    profile.year === 2023 &&
-    normalizeIdentity(profile.make) === "tesla" &&
-    normalizeIdentity(profile.model) === "model3";
-
-  if (hasTeslaModel3Cutout && perspective === "front") {
-    images.push({
-      url: "/vehicles/tesla-model-3-2023-reference-cutout.png",
-      alt: "Representative image of a 2023 Tesla Model 3; not trim-specific.",
-      source: "representative",
-    });
-  }
-
-  if (recognition?.imageUrl) {
-    images.push({
-      url: recognition.imageUrl,
-      alt: `Vehicle recognition image for ${identity}`,
-      source: "recognition",
-    });
-  }
-
-  if (hasTeslaModel3Cutout && perspective !== "front") {
-    images.push({
-      url: "/vehicles/tesla-model-3-2023-reference-cutout.png",
-      alt: "Representative image of a 2023 Tesla Model 3; not trim-specific.",
-      source: "representative",
-    });
-  }
-
-  return images.filter(
-    (image, index) => images.findIndex((item) => item.url === image.url) === index
-  );
+  const matchingCatalogue = catalogue && vehicleImageIdentity(catalogue.identity) === vehicleImageIdentity(profile) ? catalogue : null;
+  // Catalogue image claims are resolved/validated by the shared backend, not trusted from a URL alone.
+  const images: ResolvedVehicleImage[] = [];
+  void matchingCatalogue; void perspective;
+  const reference = vehicleReferenceImage(profile);
+  if (reference) images.push({ ...reference, source: "representative" });
+  // Old generated images have no verified image identity. Keep them in recognition history,
+  // never use them as an automatic fallback for a saved vehicle's showcase.
+  return images.filter((image, index) => images.findIndex(item => item.url === image.url) === index);
 }
 
 export function vehicleDataSourceLabel(
@@ -261,7 +220,7 @@ export function vehicleDataSourceLabel(
   if (source === "recognition") {
     const confidenceLabel =
       confidence == null ? "" : ` · ${Math.round(confidence * 100)}% recognition confidence`;
-    return `AI recognition result${confidenceLabel}`;
+    return `Recognition history${confidenceLabel}`;
   }
   return "Not available";
 }
@@ -271,13 +230,15 @@ export function useResolvedPrimaryVehicle(): ResolvedPrimaryVehicle {
   const userId = user?.userId ?? "";
   const primaryQuery = usePrimaryVehicle(userId);
   const profile = primaryQuery.data ?? null;
+  const imageQuery = useVehicleImage(profile);
   const specificationQuery = useVehicleSpecification(profile?.catalogueVariantId);
   const recognitionQuery = useCarRecognitionHistory(
     userId,
     { limit: 50, offset: 0 },
     Boolean(profile)
   );
-  const catalogue = specificationQuery.data ?? null;
+  const candidate = specificationQuery.data;
+  const catalogue = candidate && profile && vehicleImageIdentity(candidate.identity) === vehicleImageIdentity(profile) ? candidate : null;
 
   const recognition = useMemo(
     () =>
@@ -374,10 +335,10 @@ export function useResolvedPrimaryVehicle(): ResolvedPrimaryVehicle {
   );
   const images = useMemo(
     () => ({
-      front: resolveImages(profile, catalogue, recognition, "front"),
-      rear: resolveImages(profile, catalogue, recognition, "rear"),
+      front: [...resolveVehicleImages(profile, catalogue, "front"), ...(imageQuery.data?.image ? [{ ...imageQuery.data.image, source: "licensed" as const }] : [])],
+      rear: [...resolveVehicleImages(profile, catalogue, "rear"), ...(imageQuery.data?.image ? [{ ...imageQuery.data.image, source: "licensed" as const }] : [])],
     }),
-    [catalogue, profile, recognition]
+    [catalogue, profile, imageQuery.data]
   );
 
   return {

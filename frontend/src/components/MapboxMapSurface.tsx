@@ -24,7 +24,8 @@ interface MapboxMapSurfaceProps {
 function validLocation(location: LocationData): boolean {
   return Number.isFinite(location.latitude) && Number.isFinite(location.longitude) &&
     location.latitude >= -90 && location.latitude <= 90 &&
-    location.longitude >= -180 && location.longitude <= 180;
+    location.longitude >= -180 && location.longitude <= 180 &&
+    !(location.latitude === 0 && location.longitude === 0);
 }
 
 function validMarkers(markers: StationMapMarker[]): StationMapMarker[] {
@@ -32,7 +33,15 @@ function validMarkers(markers: StationMapMarker[]): StationMapMarker[] {
 }
 
 function validPath(path: LocationData[]): LocationData[] {
-  return path.filter(validLocation);
+  return path.every(validLocation) ? path : [];
+}
+
+function routeFeatures(path: LocationData[]) {
+  const points = validPath(path);
+  return { type: "FeatureCollection" as const, features: points.length > 1 ? [{
+    type: "Feature" as const, properties: {},
+    geometry: { type: "LineString" as const, coordinates: points.map(point => [point.longitude, point.latitude]) },
+  }] : [] };
 }
 
 function createViewport(map: MapboxMap): MapViewport {
@@ -87,7 +96,6 @@ export default function MapboxMapSurface({
   followCenter = true,
   mapStyle = "discovery",
   className = "h-full w-full",
-  emptyMessage = "No valid station coordinates are available to center the map.",
 }: MapboxMapSurfaceProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapboxMap | null>(null);
@@ -110,8 +118,11 @@ export default function MapboxMapSurface({
     latitude: marker.position.lat,
     longitude: marker.position.lng,
   }));
-  const initialLatitude = center?.latitude ?? firstMarker?.position.lat ?? null;
-  const initialLongitude = center?.longitude ?? firstMarker?.position.lng ?? null;
+  // Display-only Nigeria overview, never a station pin or routing destination.
+  const hasInitialLocation = Boolean(center && validLocation(center)) || Boolean(firstMarker);
+  const initialZoom = useRef(hasInitialLocation ? 11 : 5.3);
+  const initialLatitude = center && validLocation(center) ? center.latitude : firstMarker?.position.lat ?? 9.082;
+  const initialLongitude = center && validLocation(center) ? center.longitude : firstMarker?.position.lng ?? 8.6753;
   if (!initialCenterRef.current && initialLatitude != null && initialLongitude != null &&
       validLocation({ latitude: initialLatitude, longitude: initialLongitude })) {
     initialCenterRef.current = { latitude: initialLatitude, longitude: initialLongitude };
@@ -130,7 +141,7 @@ export default function MapboxMapSurface({
         ? "mapbox://styles/mapbox/streets-v12"
         : "mapbox://styles/mapbox/light-v11",
       center: [initial.longitude, initial.latitude],
-      zoom: 11,
+      zoom: initialZoom.current,
       attributionControl: true,
     });
     mapRef.current = map;
@@ -168,7 +179,7 @@ export default function MapboxMapSurface({
       });
       map.addSource("evlite-route", {
         type: "geojson",
-        data: { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: validPath(routeRef.current).map(p=>[p.longitude,p.latitude]) } },
+        data: routeFeatures(routeRef.current),
       });
       map.addLayer({
         id: "evlite-route-line",
@@ -216,8 +227,8 @@ export default function MapboxMapSurface({
     map.on("render", () => {
       if(map.getLayer("evlite-route-line")){
         const count=map.queryRenderedFeatures({layers:["evlite-route-line"]}).length;setRenderedRouteFeatures(previous=>previous===count?previous:count);
-        const data=(map.getSource("evlite-route") as mapboxgl.GeoJSONSource).serialize().data as {geometry?:{coordinates?:unknown[]}};
-        const length=data?.geometry?.coordinates?.length??0;setSourceRoutePoints(previous=>previous===length?previous:length);
+        const data=(map.getSource("evlite-route") as mapboxgl.GeoJSONSource).serialize().data as {features?:Array<{geometry?:{coordinates?:unknown[]}}>};
+        const length=data?.features?.[0]?.geometry?.coordinates?.length??0;setSourceRoutePoints(previous=>previous===length?previous:length);
 
       }
       if (!map.getLayer("evlite-station-clusters")) return;
@@ -273,12 +284,7 @@ export default function MapboxMapSurface({
     const map = mapRef.current;
     const source = map?.getSource("evlite-route") as mapboxgl.GeoJSONSource | undefined;
     if (!source || !loaded) return;
-    const points = validPath(routePath);
-    source.setData({
-      type: "Feature",
-      properties: {},
-      geometry: { type: "LineString", coordinates: points.map(({ latitude, longitude }) => [longitude, latitude]) },
-    });
+    source.setData(routeFeatures(routePath));
   }, [loaded, routePath]);
 
   useEffect(() => {
@@ -309,9 +315,5 @@ export default function MapboxMapSurface({
   if (!mapboxAccessToken) {
     return <div className={`flex items-center justify-center bg-amber-50 p-6 text-center ${className}`} role="alert"><p className="max-w-sm text-sm text-amber-900">Mapbox is selected but no public access token is configured. Add a URL-restricted VITE_MAPBOX_ACCESS_TOKEN to .env.local and restart Vite. Station listings remain available.</p></div>;
   }
-  if (!canInitialize) {
-    return <div className={`flex items-center justify-center p-6 text-center ${className}`}><p className="text-sm text-slate-500">{emptyMessage}</p></div>;
-  }
-
   return <div ref={containerRef} className={className} aria-label="Interactive Mapbox map" data-mappable-stations={validMarkers(markers).length} data-route-points={validPath(routePath).length} data-rendered-route-features={renderedRouteFeatures} data-source-route-points={sourceRoutePoints} data-map-idle={tilesReady} data-visible-clusters={visibleClusterCount} data-map-zoom={zoomLevel.toFixed(2)}>{mapError && <div className="absolute inset-x-4 top-4 z-10 rounded-xl bg-white p-4" role="alert">Map unavailable. Station results remain available.<button className="text-action" onClick={()=>{setMapError(false);setLoaded(false);setTilesReady(false);setLoadAttempt(value=>value+1);}}>Retry map</button></div>}{!loaded && !mapError && <div className="absolute inset-0 z-[1] flex items-center justify-center bg-slate-100/80" role="status"><div className="flex items-center gap-2 rounded-full bg-white px-4 py-2 text-sm text-slate-600 shadow"><Loader2 className="size-4 animate-spin" aria-hidden="true" /> Loading Mapbox map…</div></div>}</div>;
 }

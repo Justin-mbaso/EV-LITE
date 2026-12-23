@@ -14,6 +14,10 @@ export function normalizeConnectorStandard(value: string): string {
     nacs: "nacs",
     "gb/t": "gb_t",
     gb_t: "gb_t",
+    "gb/t_ac": "gb_t_ac",
+    "gb/t_dc": "gb_t_dc",
+    gbt_ac: "gb_t_ac",
+    gbt_dc: "gb_t_dc",
   };
   return aliases[key] ?? key;
 }
@@ -87,6 +91,8 @@ const profileConnectorByStandard: Record<string, VehicleConnectorType> = {
   ccs2: "CCS2",
   chademo: "CHAdeMO",
   gb_t: "GB/T",
+  gb_t_ac: "GB/T AC",
+  gb_t_dc: "GB/T DC",
   nacs: "NACS",
 };
 

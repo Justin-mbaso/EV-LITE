@@ -5,6 +5,8 @@ import {
   type SearchChargingStationsRequest,
   type SearchChargingStationsResponse,
 } from "../schemas/chargingStations.js";
+import { NIGERIAN_STATIONS, canonicalStationId } from "../data/nigerianStations.js";
+import { normalizeSessionConnector } from "./chargingIntegrity.js";
 
 /**
  * Demonstration station listings. Locations and attributes are not operator-verified.
@@ -206,7 +208,10 @@ function filterStations(
   // Filter by connector type
   if (filters.connectorType && filters.connectorType !== "All Types") {
     filtered = filtered.filter((station) =>
-      station.connectorTypes.includes(filters.connectorType!)
+      station.connectorTypes.some(type => {
+        const listed = normalizeSessionConnector(type), requested = normalizeSessionConnector(filters.connectorType!);
+        return requested === "ccs" ? listed.startsWith("ccs") : requested === "gbt" ? listed.startsWith("gbt") : listed === requested;
+      })
     );
   }
 
@@ -241,11 +246,10 @@ export async function searchChargingStations(
   const validated = searchChargingStationsRequestSchema.parse(request);
 
   const searchCoordinates = validated.coordinates;
-  let allStations: ChargingStation[] = DEMONSTRATION_STATIONS.map(
+  let allStations: ChargingStation[] = (await getCompanyStations(validated.scope ?? "real")).map(
     (station) => ({
       ...station,
-      listingStatus: "demonstration",
-      ...(searchCoordinates
+      ...(searchCoordinates && station.location
         ? {
             distance: calculateDistance(
               searchCoordinates.lat,
@@ -280,14 +284,20 @@ export async function searchChargingStations(
 /**
  * Get the configured demonstration listings through the legacy endpoint.
  */
-export async function getCompanyStations(): Promise<ChargingStation[]> {
-  return DEMONSTRATION_STATIONS.map((station) => ({
+export async function getCompanyStations(scope: "real" | "demo" | "all" = "all"): Promise<ChargingStation[]> {
+  const demos: ChargingStation[] = DEMONSTRATION_STATIONS.map((station) => ({
     ...station,
     listingStatus: "demonstration",
     distance: undefined,
   }));
+  return scope === "demo" ? demos : scope === "real" ? NIGERIAN_STATIONS : [...NIGERIAN_STATIONS, ...demos];
 }
 
 export function getDemonstrationStationIds(): string[] {
   return DEMONSTRATION_STATIONS.map(station => station.id);
+}
+
+export async function getStationById(id: string): Promise<ChargingStation | undefined> {
+  const canonical = canonicalStationId(id);
+  return (await getCompanyStations()).find(station => station.id === canonical);
 }

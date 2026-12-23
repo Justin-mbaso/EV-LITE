@@ -1,5 +1,11 @@
+import { VehicleThumbnail } from "@/components/vehicles/VehicleThumbnail";
+import { imageBackendUrl } from "@/services/api/modules/vehicleImages";
+import { vehicleReferenceImage, vehicleImageCandidates } from "@/utils/vehicleImages";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ArrowLeft, LoaderCircle } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
+import { VehicleIdentitySuggestions } from "@/components/vehicles/VehicleIdentitySuggestions";
+import { useVehicleIdentityInputs } from "@/services/hooks/vehicleIdentityInputs";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { z } from "zod";
 import { useVehicleCreationState } from "@/services/hooks/vehicles";
@@ -226,7 +232,7 @@ function candidateLabel(candidate: VehicleSpecificationCandidate): string {
       ? candidate.identity.variant
       : undefined
   );
-  return [variant, candidate.identity.batteryConfiguration, candidate.identity.drivetrain?.toUpperCase()]
+  return [variant, candidate.identity.batteryConfiguration, candidate.identity.drivetrain?.toUpperCase(), candidate.identity.markets.length ? `Market: ${candidate.identity.markets.join(", ")}` : "Market unknown"]
     .filter(Boolean)
     .join(" · ") || "Configuration details not provided";
 }
@@ -262,6 +268,8 @@ export default function VehicleOnboardingPage() {
   const [make, setMake] = useState("");
   const [model, setModel] = useState("");
   const [year, setYear] = useState("");
+  const [trim, setTrim] = useState("");
+  const identityInputs = useVehicleIdentityInputs({ make, model, year, trim }, (field, value) => ({ make: setMake, model: setModel, year: setYear, trim: setTrim })[field](value));
   const [recognition, setRecognition] = useState<CarRecognitionResponse | null>(
     null
   );
@@ -375,6 +383,7 @@ export default function VehicleOnboardingPage() {
         make: make.trim(),
         model: model.trim(),
         year: parsedYear,
+        ...(trim.trim() ? { trim: trim.trim() } : {}),
       });
       setRecognition(result);
       setReviewValues(toReviewValues(result));
@@ -539,14 +548,15 @@ export default function VehicleOnboardingPage() {
   }
 
   if(additional&&recoveringAddition)return <section className="vehicle-setup-recovery"><Feedback title="Check your saved vehicles">A previous save may have completed. Review your vehicles before starting another entry.</Feedback>{recoveryVehicles.isError?<Button onClick={()=>void recoveryVehicles.refetch()}>Try again</Button>:recoveryVehicles.isPending?<p role="status">Checking saved vehicles…</p>:<><ul>{recoveryVehicles.data.vehicles.map(vehicle=><li key={vehicle.id}>{vehicle.year} {vehicle.make} {vehicle.model}</li>)}</ul><Button onClick={()=>setPickerOpen(true)}>Choose saved vehicle</Button><label className="session-checkbox"><input type="checkbox" checked={newEntryAcknowledged} onChange={e=>setNewEntryAcknowledged(e.target.checked)}/>I checked my saved vehicles. This is a new vehicle entry.</label><Button variant="secondary" disabled={!newEntryAcknowledged} onClick={()=>{clearVehicleSavePending(userId);setRecoveringAddition(false)}}>Start new entry</Button></>}<Button variant="ghost" onClick={()=>navigate("/dashboard/vehicle")}>Back to Vehicle</Button><SavedVehiclePicker open={pickerOpen} onOpenChange={setPickerOpen} onSelected={()=>navigate("/dashboard/vehicle",{replace:true})}/></section>;
-  if (!additional && !attempt && !primaryVehicleQuery.data && creationState.isPending) return <Feedback title="Checking your vehicle setup" busy />;
+  if (!additional && !attempt && !primaryVehicleQuery.data && creationState.isPending) return <Feedback title="Checking your vehicle setup" busy branded />;
   if (!additional && !attempt && (creationState.isError || ["in-progress", "unresolved"].includes(creationState.data?.creationState ?? ""))) {
     return <section className="vehicle-setup-recovery"><Feedback title="Check your previous save" onRetry={() => {void primaryVehicleQuery.refetch();void creationState.refetch();}}>Your vehicle save has not been resolved. Continue that save instead of creating another profile.</Feedback>{saveError&&<p role="alert" className="action-error">{saveError}</p>}{!creationState.isError&&<Button disabled={resuming} onClick={()=>{setResuming(true);setSaveError(null);void resumeVehicleCreation().then(()=>primaryVehicleQuery.refetch()).catch(error=>setSaveError(apiErrorMessage(error))).finally(()=>setResuming(false))}}>{resuming?"Checking previous save…":"Continue previous save"}</Button>}<Button variant="ghost" disabled={resuming} onClick={() => void logout()}>Sign out</Button></section>;
   }
+  const lookupImage = vehicleReferenceImage({ make, model, year: Number(year) });
   const reviewManualDetails = () => {
-    const identity = { make: make.trim(), model: model.trim(), year: Number(year) };
+    const identity = { make: make.trim(), model: model.trim(), year: Number(year), ...(trim.trim() ? { trim: trim.trim() } : {}) };
     if (!identity.make || !identity.model || !Number.isInteger(identity.year) || identity.year < 1886 || identity.year > currentYear + 1) {setReviewError("Enter a make, model and valid year");return;}
-    setRecognition(null);setReviewValues({...emptyReviewValues,make:identity.make,model:identity.model,year:String(identity.year)});setReviewed(false);setReviewError(null);setSelectedCatalogueVariantId("");setCatalogueLookup(null);setStep("review");
+    setRecognition(null);setReviewValues({...emptyReviewValues,make:identity.make,model:identity.model,year:String(identity.year),trim:identity.trim ?? ""});setReviewed(false);setReviewError(null);setSelectedCatalogueVariantId("");setCatalogueLookup(null);setStep("review");
     setCatalogueLoading(true);void lookupVehicleSpecifications(identity).then(setCatalogueLookup).catch(()=>setCatalogueError("Configurations are unavailable. You can confirm the details you entered.")).finally(()=>setCatalogueLoading(false));
   };
   return (
@@ -558,8 +568,7 @@ export default function VehicleOnboardingPage() {
         className="inline-flex items-center gap-2.5 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ev-green"
         aria-label="EV-LITE home"
       >
-        <img src="/evlite-mark.svg" alt="" className="size-8" aria-hidden="true" />
-        <span className="text-lg font-extrabold tracking-tight text-ev-navy">EV-LITE</span>
+        <BrandLogo decorative />
       </Link>
       <div className="flex flex-wrap gap-2">{additional&&<Button type="button" variant="ghost" size="sm" disabled={recognitionPending || createVehicleMutation.isPending || selectVehicleMutation.isPending} onClick={()=>navigate("/dashboard/vehicle")}>Back to Vehicle</Button>}<Button type="button" variant="ghost" size="sm" disabled={recognitionPending || createVehicleMutation.isPending || selectVehicleMutation.isPending} onClick={() => void logout()}>Sign out</Button></div>
       </div>
@@ -665,25 +674,27 @@ export default function VehicleOnboardingPage() {
               <form className="mt-4 grid gap-4 sm:grid-cols-2" onSubmit={handleModelRecognition}>
                 <div className="space-y-2">
                   <Label htmlFor="onboarding-make">Make</Label>
-                  <Input id="onboarding-make" value={make} onChange={(event) => setMake(event.target.value)} required />
+                  <Input id="onboarding-make" list="onboarding-makes" {...identityInputs.input("make")} required />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="onboarding-model">Model</Label>
-                  <Input id="onboarding-model" value={model} onChange={(event) => setModel(event.target.value)} required />
+                  <Input id="onboarding-model" list="onboarding-models" {...identityInputs.input("model")} required />
                 </div>
                 <div className="space-y-2">
                   <Label htmlFor="onboarding-year">Year</Label>
                   <Input
                     id="onboarding-year"
+                    list="onboarding-years"
                     type="number"
                     min={1990}
                     max={currentYear + 1}
                     step={1}
-                    value={year}
-                    onChange={(event) => setYear(event.target.value)}
+                    {...identityInputs.input("year")}
                     required
                   />
                 </div>
+                <div className="space-y-2"><Label htmlFor="onboarding-trim">Trim (optional)</Label><Input id="onboarding-trim" list="onboarding-trims" {...identityInputs.input("trim")} /></div>
+                <VehicleIdentitySuggestions prefix="onboarding" controller={identityInputs} />
                 <div className="flex flex-wrap items-end gap-2">
                   <Button type="submit" disabled={recognitionPending}>
                     {recognizeModelMutation.isPending ? "Looking up vehicle…" : "Look up by model"}
@@ -700,11 +711,8 @@ export default function VehicleOnboardingPage() {
           )}
           </div>
           <aside className="setup-automotive" aria-label="Vehicle profile information">
-            <img
-              src="/vehicles/tesla-model-3-2023-reference-cutout.png"
-              alt="Representative Tesla Model 3 illustration, not your vehicle"
-              className="setup-automotive-image"
-            />
+            <VehicleThumbnail identity={{ make, model, year: Number(year) }} discover={false} className="setup-automotive-image" />
+            <a className="text-xs underline" href={imageBackendUrl("/vehicle-image-credits")} target="_blank" rel="noreferrer">Model image credits</a>
             <div className="setup-automotive-copy">
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-emerald-800">Your vehicle profile</p>
               <h3 className="mt-2 max-w-sm text-lg font-bold text-ev-navy">Review each detail before it is saved</h3>
@@ -713,7 +721,8 @@ export default function VehicleOnboardingPage() {
                 <li>Leave unknown specifications blank</li>
                 <li>Choose only known connectors</li>
               </ul>
-              <p className="mt-4 text-[11px] font-medium text-slate-500">Illustrative image · not your vehicle</p>
+              <p className="mt-4 text-[11px] font-medium text-slate-500">{lookupImage ? "Model reference image · not trim verification" : "Your confirmed vehicle details"}</p>
+              {lookupImage?.credit && <p className="mt-1 text-[11px] text-slate-500">{lookupImage.credit} · <a className="underline" href={lookupImage.licenseUrl} target="_blank" rel="noreferrer">{lookupImage.license}</a> · <a className="underline" href={lookupImage.sourceUrl} target="_blank" rel="noreferrer">Source</a></p>}
             </div>
           </aside>
         </section>
@@ -736,18 +745,14 @@ export default function VehicleOnboardingPage() {
               )}
             </div>
 
-            {recognition?.imageUrl && (
+            {recognition && (
               <VehicleImage
-                candidates={[{
-                  url: recognition.imageUrl,
-                  alt: `AI-generated illustration of ${recognition.year} ${recognition.make} ${recognition.model}`,
-                  source: "recognition",
-                }]}
+                identity={recognition}
+                candidates={vehicleImageCandidates(recognition, recognition.imageUrl)}
                 className="relative mb-5 aspect-[16/10] w-full rounded-2xl bg-[radial-gradient(ellipse_at_52%_52%,#e4eee9_0%,#eef4f1_54%,#f8faf9_100%)] sm:rounded-3xl"
                 imageClassName="absolute inset-0 size-full object-cover object-[center_52%]"
                 imageFit="cover"
                 captionClassName="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#101820]/90 via-[#101820]/30 to-transparent px-4 pb-3 pt-12 text-left text-xs font-medium text-white sm:px-5 sm:pb-4"
-                captionOverride="AI-generated illustration · not a verified photograph or exact-trim image"
                 emptyTitle="Recognition image unavailable"
                 emptyDescription="The reviewed vehicle details remain available below."
               />

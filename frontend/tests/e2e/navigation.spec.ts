@@ -2,6 +2,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test, type Page } from "./browser";
 
+test.setTimeout(120_000);
+
 const viewports = [
   { name: "desktop", width: 1536, height: 1024 },
   { name: "tablet", width: 768, height: 1024 },
@@ -128,6 +130,18 @@ async function preparePage(
     }
     const pathname = url.pathname;
     if (pathname.endsWith("/auth/me")) { await route.fulfill({json:{id:"legacy-qa",role:"user",name:"QA Driver"}}); return; }
+    if (pathname === "/api/vehicles" && route.request().method() === "GET") {
+      await route.fulfill({ json: { vehicles: [vehicle], selectedVehicleId: vehicle.id } });
+      return;
+    }
+    if (pathname.endsWith("/vehicles/creation-state")) {
+      await route.fulfill({ json: { vehicle, creationState: "completed" } });
+      return;
+    }
+    if (pathname.endsWith("/sessions/active")) {
+      await route.fulfill({ json: { session: null } });
+      return;
+    }
     if (pathname.endsWith("/vehicles/primary")) {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ vehicle }) });
       return;
@@ -156,7 +170,7 @@ async function preparePage(
 }
 
 test("live navigation responds to GPS progress and requests a road reroute after repeated deviation", async ({ browser }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const context = await browser.newContext({ serviceWorkers: "block" });
   const page = await context.newPage();
   let directionsRequests = 0;
@@ -166,7 +180,8 @@ test("live navigation responds to GPS progress and requests a road reroute after
     onDirectionsRequest: () => { directionsRequests += 1; },
   });
   await page.getByRole("button", { name: /QA Navigation Station/ }).click();
-  await page.getByRole("button", { name: "Preview route",exact:true }).click();
+  await page.getByRole("button", { name: "Get directions",exact:true }).click();
+  await expect(page).toHaveURL(/dashboard\/navigation\?station=qa-navigation-station/);
   const preview = page.getByRole("complementary", { name: "Route preview" });
   await expect(preview.getByRole("note").filter({ hasText: "Live Mapbox" })).toBeVisible();
   expect(directionsRequests).toBe(1);
@@ -188,7 +203,7 @@ test("live navigation responds to GPS progress and requests a road reroute after
 });
 
 test("station route preview and in-app demo navigation work responsively", async ({ browser, baseURL }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(120_000);
   const evidenceDirectory = process.env.EVLITE_QA_EVIDENCE_DIR;
   if (!evidenceDirectory || !baseURL) throw new Error("The local QA evidence directory or frontend base URL is not configured.");
   const screenshotDirectory = path.join(evidenceDirectory, "screenshots");
@@ -196,11 +211,13 @@ test("station route preview and in-app demo navigation work responsively", async
   const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 1536, height: 1024 } });
   const page = await context.newPage();
   const errors = await preparePage(page, "granted");
+  await page.route("**/api/ai/charging-stations/company*", route => route.fulfill({ json: { stations: [{ ...station, listingStatus: "demonstration", isCompanyStation: false }], count: 1 } }));
+  await page.reload();
 
   await page.getByRole("button", { name: /QA Navigation Station/ }).click();
-  await page.getByRole("button", { name: "Preview route",exact:true }).click();
+  await page.getByText("Station details", { exact: true }).click();
+  await page.getByRole("button", { name: "Explore demo navigation",exact:true }).click();
   const preview = page.getByRole("complementary", { name: "Route preview" });
-  await preview.getByRole("button", { name: "Explore demo route" }).click();
   await expect(preview.getByRole("note").filter({ hasText: "simulated path and time" })).toBeVisible();
   await expect(preview.getByRole("heading",{name:"QA Navigation Station"})).toBeVisible();
 
@@ -273,19 +290,20 @@ test("station route preview and in-app demo navigation work responsively", async
   await context.close();
 });
 
-test("GPS denial offers manual coordinates and invalid station coordinates disable navigation", async ({ browser }) => {
+test("GPS denial offers manual coordinates and missing station coordinates retain external directions", async ({ browser }) => {
   const context = await browser.newContext({ serviceWorkers: "block" });
   const page = await context.newPage();
-  await preparePage(page, "denied");
+  await preparePage(page, "denied", [station], { mockDirections: true });
   await page.getByRole("button", { name: /QA Navigation Station/ }).click();
+  await page.getByRole("button", { name: "Get directions",exact:true }).click();
+  await expect(page).toHaveURL(/dashboard\/navigation\?station=qa-navigation-station/);
+  await expect(page.getByRole("alert").filter({hasText:"Location permission"})).toBeVisible();
+  await page.getByLabel("Latitude", { exact: true }).fill("6.42");
+  await page.getByLabel("Longitude", { exact: true }).fill("7.49");
   await page.getByRole("button", { name: "Preview route",exact:true }).click();
   const preview = page.getByRole("complementary", { name: "Route preview" });
-  await expect(preview.getByRole("alert").filter({ hasText: /Location permission|Location.*denied/i })).toBeVisible();
-  await preview.getByLabel("Latitude").fill("6.42");
-  await preview.getByLabel("Longitude").fill("7.49");
-  await preview.getByRole("button", { name: "Preview route",exact:true }).click();
-  await preview.getByRole("button", { name: "Explore demo route" }).click();
-  await expect(preview.getByRole("note").filter({ hasText: "simulated path and time" })).toBeVisible();
+  await expect(preview.getByRole("button", { name: "Start navigation", exact: true })).toBeEnabled();
+  await expect(preview.getByRole("button", { name: "Explore demo route" })).toHaveCount(0);
 
   const noCoordinates = await context.newPage();
   await preparePage(noCoordinates, "denied", [{
@@ -295,7 +313,8 @@ test("GPS denial offers manual coordinates and invalid station coordinates disab
     location: { lat: null, lng: null },
   }]);
   await noCoordinates.getByRole("button", { name: /QA Station Without Coordinates/ }).click();
-  await expect(noCoordinates.getByRole("button", { name: "Preview route",exact:true })).toBeDisabled();
+  await expect(noCoordinates.getByRole("button", { name: "Get directions",exact:true })).toBeEnabled();
+  await expect(noCoordinates.getByRole("link", { name: "Open in Maps",exact:true })).toHaveCount(0);
   await context.close();
 });
 

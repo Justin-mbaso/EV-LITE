@@ -20,6 +20,11 @@ export const chargingSessionSchema = z.object({
   vehicle: z.object({ make: z.string(), model: z.string(), year: z.number(), trim: z.string().optional() }).optional(),
   stationProvenance: z.enum(["verified", "unverified", "demonstration", "unknown"]).optional(),
   currency: z.string().optional(),
+  connectorEvidence: z.enum(["station-listed", "user-reported"]).optional(),
+  reportedEnergyKWh: z.number().nonnegative().nullable().optional(),
+  reportedCost: z.number().nonnegative().nullable().optional(),
+  reportedCurrency: z.string().nullable().optional(),
+  reportedAt: z.string().datetime().optional(),
   startTime: z.string().datetime(),
   endTime: z.string().datetime().optional(),
   duration: z.number().nullable(), // minutes; unavailable without a reliable recorded duration
@@ -80,6 +85,7 @@ export const userStatsSchema = z.object({
   completedSessions: z.number().optional(),
   measuredEnergySessions: z.number().optional(),
   measuredCostSessions: z.number().optional(),
+  reportedValues: z.object({ energyKWh: z.number().nullable(), expenditure: z.number().nullable(), currency: z.string().nullable(), energySessions: z.number(), costSessions: z.number() }).optional(),
 });
 
 export type UserStats = z.infer<typeof userStatsSchema>;
@@ -138,3 +144,12 @@ export const updateActiveSessionRequestSchema = z.object({
 export type UpdateActiveSessionRequest = z.infer<
   typeof updateActiveSessionRequestSchema
 >;
+
+export const reportedSessionValuesSchema = z.object({
+  reportedEnergyKWh: z.number().finite().min(0).max(1000000).nullable().optional(),
+  reportedCost: z.number().finite().min(0).max(1000000000000).nullable().optional(),
+  reportedCurrency: z.string().regex(/^[A-Z]{3}$/).optional(),
+}).strict().refine(value => value.reportedEnergyKWh !== undefined || value.reportedCost !== undefined, "Enter a reading or expenditure")
+  .refine(value => value.reportedCost == null || Boolean(value.reportedCurrency), "Choose a currency for the reported expenditure")
+  .refine(value => !value.reportedCurrency || value.reportedCost != null, "A currency requires reported expenditure");
+export type ReportedSessionValues = z.infer<typeof reportedSessionValuesSchema>;

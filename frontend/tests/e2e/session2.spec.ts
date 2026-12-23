@@ -136,7 +136,7 @@ test("catalogue variants remain unselected until reviewed and explicitly confirm
 
 test("unknown connector compatibility requires a deliberate physical-fit check",async({page})=>{
  const state=await fixture(page);
- await page.route("**/api/charging/stations/*/session-options",r=>r.fulfill({json:{station,vehicle,connectors:[{id:station.id+"-c1",type:"Type2",compatibility:"unknown"}]}}));
+ await page.route("**/api/charging/stations/*/session-options*",r=>r.fulfill({json:{station,vehicle,connectors:[{id:station.id+"-c1",type:"Type2",compatibility:"unknown"}]}}));
  await page.goto("/dashboard/charging?station="+station.id,{waitUntil:"domcontentloaded"});await page.getByRole("radio",{name:/Type2/}).check();await expect(page.getByRole("button",{name:"Start session",exact:true})).toBeDisabled();await page.getByRole("checkbox",{name:"I checked that this connector fits my vehicle."}).check();await page.getByRole("button",{name:"Start session",exact:true}).click();await expect(page.getByRole("heading",{name:"Your session"})).toBeVisible();expect(state.starts[0].body).toHaveProperty("compatibilityAcknowledged",true);
 });
 

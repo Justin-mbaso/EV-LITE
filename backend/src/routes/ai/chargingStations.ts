@@ -1,11 +1,35 @@
 import { Router } from "express";
+import { z } from "zod";
+import { requireAuth } from "../../middleware/auth.js";
+import { connectToDatabase } from "../../lib/db.js";
+import { StationCorrection } from "../../models/StationCorrection.js";
 import {
   searchChargingStations,
   getCompanyStations,
+  getStationById,
 } from "../../services/chargingStationService.js";
 import { searchChargingStationsRequestSchema } from "../../schemas/chargingStations.js";
 
 export const chargingStationsRouter = Router();
+
+const stationCorrectionSchema = z.object({
+  message: z.string().trim().min(10).max(1200),
+  sourceUrl: z.string().trim().url().max(1000).refine(value => {
+    const url = new URL(value);
+    return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password;
+  }).optional(),
+}).strict();
+chargingStationsRouter.post("/:stationId/corrections", requireAuth, async (req: any, res) => {
+  const parsed = stationCorrectionSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Enter a correction and an optional public source link" });
+  const station = await getStationById(req.params.stationId);
+  if (!station || station.listingStatus === "demonstration") return res.status(404).json({ error: "Station not found" });
+  try {
+    await connectToDatabase();
+    const correction = await StationCorrection.create({ userId: req.user.id, stationId: station.id, ...parsed.data });
+    return res.status(201).json({ id: correction.id, status: "pending" });
+  } catch { return res.status(503).json({ error: "Your correction could not be submitted. Try again later." }); }
+});
 
 /**
  * GET /api/ai/charging-stations
@@ -20,12 +44,13 @@ export const chargingStationsRouter = Router();
  */
 chargingStationsRouter.get("/", async (req, res) => {
   try {
-    const { location, connectorType, minPower, maxDistance, lat, lng } =
+    const { location, connectorType, minPower, maxDistance, lat, lng, scope } =
       req.query;
 
     // Build request object
     const request: any = {
       location: location as string,
+      ...(scope ? { scope } : {}),
     };
 
     if (connectorType) {
@@ -93,7 +118,9 @@ chargingStationsRouter.post("/search", async (req, res) => {
  */
 chargingStationsRouter.get("/company", async (req, res) => {
   try {
-    const stations = await getCompanyStations();
+    const scope = req.query.scope ?? "real";
+    if (!["real", "demo", "all"].includes(scope as string)) return res.status(400).json({ error: "Invalid station scope" });
+    const stations = await getCompanyStations(scope as "real" | "demo" | "all");
     return res.json({
       stations,
       count: stations.length,

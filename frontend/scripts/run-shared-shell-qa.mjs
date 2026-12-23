@@ -5,7 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const evidenceRoot = path.resolve(projectRoot, "..", "..", "EVLiter-QA-Evidence");
+const evidenceRoot = process.env.EVLITE_QA_EVIDENCE_ROOT ? path.resolve(process.env.EVLITE_QA_EVIDENCE_ROOT) : path.resolve(projectRoot, "..", "..", "EVLiter-QA-Evidence");
 mkdirSync(evidenceRoot, { recursive: true });
 
 const runId = `${new Date().toISOString().replace(/[:.]/g, "-")}-${randomUUID().slice(0, 8)}`;

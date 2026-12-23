@@ -45,7 +45,7 @@ function candidateLabel(candidate: VehicleSpecificationCandidate): string {
       ? candidate.identity.variant
       : undefined
   );
-  return [variant, candidate.identity.batteryConfiguration, candidate.identity.drivetrain?.toUpperCase()]
+  return [variant, candidate.identity.batteryConfiguration, candidate.identity.drivetrain?.toUpperCase(), candidate.identity.markets.length ? `Market: ${candidate.identity.markets.join(", ")}` : "Market unknown"]
     .filter(Boolean)
     .join(" · ") || "Configuration details not provided";
 }

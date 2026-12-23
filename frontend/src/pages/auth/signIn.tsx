@@ -1,4 +1,5 @@
 import { Navigate } from "react-router-dom";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Feedback } from "@/components/ui/feedback";
 import { getErrorMessage } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,7 @@ export default function AuthPage() {
     "signin"
   );
   const navigate = useNavigate();
-  const { login, user, loading, error: restoreError, retry } = useAuth();
+  const { login, logout, user, loading, error: restoreError, retry } = useAuth();
   const [submitError, setSubmitError] = useState("");
   const [recoverySent, setRecoverySent] = useState(false);
 
@@ -229,13 +230,16 @@ export default function AuthPage() {
     return false;
   };
 
-  if (loading) return <Feedback title="Opening EV-LITE" busy />;
-  if (restoreError) return <Feedback title="Couldn’t restore your session" onRetry={retry} />;
+  if (loading) return <Feedback title="Opening EV-LITE" busy branded />;
+  if (restoreError) return <Feedback title="Couldn’t restore your session" onRetry={retry}>
+    <span>The server could not verify your session. Retry, or sign in again.</span>{" "}
+    <Button variant="outline" onClick={() => { void logout(); }}>Return to sign in</Button>
+  </Feedback>;
   if (user) return <Navigate to={user.role === "admin" ? "/admin" : "/dashboard/home"} replace />;
   return <main className="auth-production">
     <section className="auth-production-form">
-      <a href="/auth/sign-in" className="auth-brand" aria-label="EV-LITE"><img src="/evlite-mark.svg" alt="" />EV-LITE</a>
-      <div className="auth-fields"><h1>{currentForm.title}</h1><p>{authMode === "signin" ? "Sign in to EV-LITE." : authMode === "signup" ? "Set up your vehicle after signing up." : "Request account recovery."}</p>
+      <a href="/auth/sign-in" className="auth-brand" aria-label="EV-LITE"><BrandLogo decorative /></a>
+      <div className="auth-fields"><h1>{currentForm.title}</h1><p>{authMode === "signin" ? "Sign in to your account." : authMode === "signup" ? "Set up your vehicle after signing up." : "Request account recovery."}</p>
         <form key={authMode} onSubmit={handleFormSubmit()} className="stack" aria-label={currentForm.title}>
           {renderFormFields()}
           {submitError && <p role="alert" className="action-error">{submitError}</p>}
@@ -248,6 +252,6 @@ export default function AuthPage() {
         </div>
       </div><small>© {new Date().getFullYear()} EV-LITE</small>
     </section>
-    <aside className="auth-production-hero"><span>EV-LITE</span><h2>Find a charge.<br />Keep moving.</h2><img src="/vehicles/tesla-model-3-2023-reference-cutout.png" alt="Representative electric vehicle" /></aside>
+    <aside className="auth-production-hero"><h2>Find a charge.<br />Keep moving.</h2><img src="/vehicles/tesla-model-3-2023-reference-cutout.png" alt="Representative electric vehicle" /></aside>
   </main>;
 }

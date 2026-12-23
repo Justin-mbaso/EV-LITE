@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { requireAuth, optionalAuth } from "../../middleware/auth.js";
+import { requireAuth } from "../../middleware/auth.js";
 import { getGeneratedVehicleImageUrl } from "../../lib/generatedVehicleImages.js";
 import {
   carSpecSchema,
@@ -22,6 +22,12 @@ export const carRecognitionRouter = Router();
 const vinBodySchema = z.object({ vin: vinSchema });
 const modelBodySchema = carSpecSchema;
 
+// Never return raw SDK/database exceptions: they may contain request URLs or credentials.
+export function safeRecognitionError(error: unknown) {
+  if (error instanceof Error && error.message === "OPENAI_API_KEY not set") return "Vehicle recognition is not configured on the backend. Manual vehicle entry remains available.";
+  return "Vehicle recognition is temporarily unavailable. Try again or enter the vehicle manually.";
+}
+
 function withImageUrl<T extends { imagePath?: string | null }>(
   recognition: T,
   req: any
@@ -34,9 +40,9 @@ function withImageUrl<T extends { imagePath?: string | null }>(
   };
 }
 
-// VIN recognition - can be used with or without authentication
-// If authenticated, the result will be saved with userId
-carRecognitionRouter.post("/vin", optionalAuth, async (req: any, res) => {
+// Active onboarding already authenticates; provider-backed identification must not
+// expose anonymous billable operations or unowned saved recognition records.
+carRecognitionRouter.post("/vin", requireAuth, async (req: any, res) => {
   const parse = vinBodySchema.safeParse(req.body);
   if (!parse.success) {
     return res
@@ -45,19 +51,17 @@ carRecognitionRouter.post("/vin", optionalAuth, async (req: any, res) => {
   }
 
   try {
-    // Pass userId if authenticated (will be undefined if not)
-    const userId = req.user?.id;
+    // Ownership comes from authentication, never the request body.
+    const userId = req.user.id;
     const result = await recognizeCarByVIN(parse.data.vin, userId);
     return res.json(withImageUrl(result, req));
   } catch (err: any) {
-    const message = err?.message || "Unknown error";
+    const message = safeRecognitionError(err);
     return res.status(500).json({ error: "Recognition failed", message });
   }
 });
 
-// Model/Spec recognition - can be used with or without authentication
-// If authenticated, the result will be saved with userId
-carRecognitionRouter.post("/model", optionalAuth, async (req: any, res) => {
+carRecognitionRouter.post("/model", requireAuth, async (req: any, res) => {
   const parse = modelBodySchema.safeParse(req.body);
   if (!parse.success) {
     return res
@@ -66,15 +70,19 @@ carRecognitionRouter.post("/model", optionalAuth, async (req: any, res) => {
   }
 
   try {
-    // Pass userId if authenticated (will be undefined if not)
-    const userId = req.user?.id;
+    // Ownership comes from authentication, never the request body.
+    const userId = req.user.id;
     const result = await recognizeCarBySpec(parse.data, userId);
     return res.json(withImageUrl(result, req));
   } catch (err: any) {
-    const message = err?.message || "Unknown error";
+    const message = safeRecognitionError(err);
     return res.status(500).json({ error: "Recognition failed", message });
   }
 });
+
+// Saved recognition history can contain VINs and owner-specific information.
+// Identification POSTs above also authenticate before validating/provider work.
+carRecognitionRouter.use(requireAuth);
 
 /**
  * GET /api/ai/car-recognition
@@ -105,7 +113,7 @@ carRecognitionRouter.get("/", requireAuth, async (req: any, res) => {
       count: recognitions.length,
     });
   } catch (err: any) {
-    const message = err?.message || "Unknown error";
+    const message = "Could not retrieve your recognition history";
     return res
       .status(500)
       .json({ error: "Failed to get recognitions", message });
@@ -116,10 +124,11 @@ carRecognitionRouter.get("/", requireAuth, async (req: any, res) => {
  * GET /api/ai/car-recognition/:id
  * Get a specific car recognition by ID
  */
-carRecognitionRouter.get("/:id", async (req: any, res) => {
+carRecognitionRouter.get("/:id", async (req: any, res, next) => {
+  if (req.params.id === "search") return next();
   try {
     const { id } = req.params;
-    const userId = req.user?.id; // Optional - if provided, ensures ownership
+    const userId = req.user.id;
 
     const recognition = await getRecognitionById(id, userId);
 
@@ -129,7 +138,7 @@ carRecognitionRouter.get("/:id", async (req: any, res) => {
 
     return res.json(recognition);
   } catch (err: any) {
-    const message = err?.message || "Unknown error";
+    const message = "Could not retrieve your recognition";
     return res
       .status(500)
       .json({ error: "Failed to get recognition", message });
@@ -143,7 +152,7 @@ carRecognitionRouter.get("/:id", async (req: any, res) => {
 carRecognitionRouter.get("/vin/:vin", async (req: any, res) => {
   try {
     const { vin } = req.params;
-    const userId = req.user?.id; // Optional - if provided, prioritizes user's recognition
+    const userId = req.user.id;
 
     const recognition = await getRecognitionByVIN(vin, userId);
 
@@ -155,7 +164,7 @@ carRecognitionRouter.get("/vin/:vin", async (req: any, res) => {
 
     return res.json(recognition);
   } catch (err: any) {
-    const message = err?.message || "Unknown error";
+    const message = "Could not retrieve your recognition";
     return res
       .status(500)
       .json({ error: "Failed to get recognition", message });
@@ -194,7 +203,7 @@ carRecognitionRouter.get("/search", async (req: any, res) => {
 
     return res.json({ recognitions, count: recognitions.length });
   } catch (err: any) {
-    const message = err?.message || "Unknown error";
+    const message = "Could not search your recognition history";
     return res.status(500).json({ error: "Search failed", message });
   }
 });

@@ -21,6 +21,7 @@ export interface CarRecognitionDocument extends Document {
     chargePortLocation?: string;
   };
   confidence: number;
+  identificationSource?: "catalogue" | "nhtsa-vpic" | "ai";
   sources: string[];
   recognitionMethod: "vin" | "spec"; // How the car was recognized
   createdAt: Date;
@@ -54,6 +55,7 @@ const CarRecognitionSchema = new Schema<CarRecognitionDocument>(
     connectorTypes: { type: [String], default: [] },
     charging: { type: ChargingInfoSchema },
     confidence: { type: Number, required: true, min: 0, max: 1 },
+    identificationSource: { type: String, enum: ["catalogue", "nhtsa-vpic", "ai"] },
     sources: { type: [String], default: [] },
     recognitionMethod: {
       type: String,

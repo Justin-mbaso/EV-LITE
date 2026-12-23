@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 const DashboardPage = () => (
   <main className="mx-auto w-full max-w-7xl space-y-7 px-4 py-6 sm:px-6 lg:py-9" aria-labelledby="admin-overview-title">
     <header>
-      <p className="text-sm font-semibold uppercase tracking-[0.15em] text-ev-green">EV-LITE workspace</p>
+      <p className="text-sm font-semibold uppercase tracking-[0.15em] text-ev-green">Workspace</p>
       <h1 id="admin-overview-title" className="mt-2 text-3xl font-bold tracking-tight text-ev-navy sm:text-4xl">Admin overview</h1>
       <p className="mt-2 text-sm text-slate-600">Review admin tools available in this workspace.</p>
     </header>

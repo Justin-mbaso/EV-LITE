@@ -72,7 +72,7 @@ export function useStartChargingSession() {
       }
       notify.success(
         "App-managed session started",
-        "Your session is recorded in EVLiter; this does not start a physical charger."
+        "Your session is recorded in EV-LITE; this does not start a physical charger."
       );
     },
     onError: (_error, _variables, context) => {
@@ -105,7 +105,7 @@ export function useEndChargingSession() {
       }
       notify.success(
         "Session record ended",
-        "The EVLiter record has ended; physical charger completion is not confirmed."
+        "The EV-LITE record has ended; physical charger completion is not confirmed."
       );
     },
     onError: (error, _, context) => {

@@ -6,7 +6,7 @@ export class ChargingSessionError extends Error {
 
 export function normalizeSessionConnector(value: string) {
   const key = value.toLowerCase().replace(/[\s_-]/g, "");
-  return ({ type2: "type2", type1: "type1", ccscombo2: "ccs2", ccscombo1: "ccs1", chademo: "chademo", "gb/t": "gbt", gbtac: "gbtac", gbtdc: "gbtdc" } as Record<string,string>)[key] ?? key;
+  return ({ type2: "type2", type1: "type1", ccscombo2: "ccs2", ccscombo1: "ccs1", chademo: "chademo", "gb/t": "gbt", "gb/tac": "gbtac", "gb/tdc": "gbtdc", gbtac: "gbtac", gbtdc: "gbtdc" } as Record<string,string>)[key] ?? key;
 }
 
 export function connectorCompatibility(vehicle: string[], station: string): "compatible" | "incompatible" | "unknown" {

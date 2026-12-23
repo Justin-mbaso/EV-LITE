@@ -1,0 +1,78 @@
+// Live-verified Creative Commons files. See public/vehicles/IMAGE_CREDITS.json.
+export const vehicleImageAssets = [
+  {
+    "make": "Geely",
+    "model": "EX2",
+    "year": 2025,
+    "depictedTrim": "Max",
+    "credit": "Chanokchon",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:2025_Geely_EX2_Max.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "url": "/vehicles/geely-ex2-2025-reference-v1.jpg",
+    "width": 1440,
+    "height": 810,
+    "changes": "Resized to at most 1440px wide, JPEG quality 88; metadata removed; no vehicle content altered",
+    "derivativeLicense": "CC BY-SA 4.0"
+  },
+  {
+    "make": "BYD",
+    "model": "Dolphin",
+    "year": 2025,
+    "depictedTrim": null,
+    "credit": "Captainmorlypogi1959",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:BYD_Dolphin_EV_2025.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "url": "/vehicles/byd-dolphin-2025-reference-v1.jpg",
+    "width": 1440,
+    "height": 1080,
+    "changes": "Resized to at most 1440px wide, JPEG quality 88; metadata removed; no vehicle content altered",
+    "derivativeLicense": "CC BY-SA 4.0"
+  },
+  {
+    "make": "Hyundai",
+    "model": "Ioniq 5",
+    "year": 2024,
+    "depictedTrim": null,
+    "credit": "NissanSilvia375",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:2024_Hyundai_Ioniq_5.jpg",
+    "license": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "url": "/vehicles/hyundai-ioniq-5-2024-reference-v1.jpg",
+    "width": 1440,
+    "height": 665,
+    "changes": "Resized to at most 1440px wide, JPEG quality 88; metadata removed; no vehicle content altered",
+    "derivativeLicense": "CC BY 4.0"
+  },
+  {
+    "make": "Volvo",
+    "model": "EX30",
+    "year": 2024,
+    "depictedTrim": null,
+    "credit": "Vauxford",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:2024_Volvo_EX30.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "url": "/vehicles/volvo-ex30-2024-reference-v1.jpg",
+    "width": 1440,
+    "height": 901,
+    "changes": "Resized to at most 1440px wide, JPEG quality 88; metadata removed; no vehicle content altered",
+    "derivativeLicense": "CC BY-SA 4.0"
+  },
+  {
+    "make": "BMW",
+    "model": "i4",
+    "year": 2022,
+    "depictedTrim": null,
+    "credit": "Alexander Migl",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:BMW_i4_IMG_6692.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "url": "/vehicles/bmw-i4-2022-reference-v1.jpg",
+    "width": 1440,
+    "height": 655,
+    "changes": "Resized to at most 1440px wide, JPEG quality 88; metadata removed; no vehicle content altered",
+    "derivativeLicense": "CC BY-SA 4.0"
+  }
+];

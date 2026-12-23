@@ -21,6 +21,13 @@ import {
   resetPasswordSchema,
 } from "../../schemas/auth.js";
 import { requireAuth } from "../../middleware/auth.js";
+import { authenticationFailure } from "../../lib/httpErrors.js";
+import type { Response } from "express";
+
+function rejectAuthentication(res: Response, error: unknown, expectedStatus: number, fallback: string) {
+  const failure = authenticationFailure(error, expectedStatus, fallback);
+  return res.status(failure.status).json(failure.body);
+}
 
 export const authRouter = Router();
 
@@ -28,8 +35,8 @@ authRouter.get("/health", async (_req, res) => {
   try {
     await connectToDatabase();
     return res.json({ status: "ok" });
-  } catch (e: any) {
-    return res.status(500).json({ status: "error", message: e?.message });
+  } catch {
+    return res.status(503).json({ status: "error", message: "Database is temporarily unavailable" });
   }
 });
 
@@ -44,9 +51,7 @@ authRouter.post("/register", async (req, res) => {
     const result = await registerSvc(parse.data);
     return res.status(201).json(result);
   } catch (err: any) {
-    return res
-      .status(400)
-      .json({ error: err?.message || "Registration failed" });
+    return rejectAuthentication(res, err, 400, "Registration failed");
   }
 });
 
@@ -61,7 +66,7 @@ authRouter.post("/login", async (req, res) => {
     const result = await loginSvc(parse.data);
     return res.json(result);
   } catch (err: any) {
-    return res.status(401).json({ error: err?.message || "Login failed" });
+    return rejectAuthentication(res, err, 401, "Login failed");
   }
 });
 
@@ -76,7 +81,7 @@ authRouter.post("/refresh", async (req, res) => {
     const result = await refreshSvc(parse.data);
     return res.json(result);
   } catch (err: any) {
-    return res.status(401).json({ error: err?.message || "Refresh failed" });
+    return rejectAuthentication(res, err, 401, "Refresh failed");
   }
 });
 
@@ -98,7 +103,7 @@ authRouter.get("/me", requireAuth, async (req: any, res) => {
     const profile = await getProfile(req.user.id);
     return res.json(profile);
   } catch (err: any) {
-    return res.status(404).json({ error: err?.message || "User not found" });
+    return rejectAuthentication(res, err, 404, "Could not retrieve the account");
   }
 });
 
@@ -113,7 +118,7 @@ authRouter.put("/me", requireAuth, async (req: any, res) => {
     const profile = await updateProfile(req.user.id, parse.data);
     return res.json(profile);
   } catch (err: any) {
-    return res.status(400).json({ error: err?.message || "Update failed" });
+    return rejectAuthentication(res, err, 400, "Update failed");
   }
 });
 
@@ -128,9 +133,7 @@ authRouter.put("/password", requireAuth, async (req: any, res) => {
     await changePassword(req.user.id, parse.data);
     return res.json({ success: true });
   } catch (err: any) {
-    return res
-      .status(400)
-      .json({ error: err?.message || "Password change failed" });
+    return rejectAuthentication(res, err, 400, "Password change failed");
   }
 });
 
@@ -145,7 +148,7 @@ authRouter.post("/forgot-password", async (req, res) => {
     const result = await forgotPassword(parse.data);
     return res.json(result);
   } catch (err: any) {
-    return res.status(400).json({ error: err?.message || "Request failed" });
+    return rejectAuthentication(res, err, 400, "Request failed");
   }
 });
 
@@ -160,6 +163,6 @@ authRouter.post("/reset-password", async (req, res) => {
     await resetPassword(parse.data);
     return res.json({ success: true });
   } catch (err: any) {
-    return res.status(400).json({ error: err?.message || "Reset failed" });
+    return rejectAuthentication(res, err, 400, "Reset failed");
   }
 });

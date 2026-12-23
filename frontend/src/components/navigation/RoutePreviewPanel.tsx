@@ -5,8 +5,10 @@ import type { NavigationRouteAlternative, NavigationRoutePlan } from "@/types/na
 import { formatNavigationDistance, formatNavigationDuration } from "@/utils/navigationFormat";
 import { ArrowRight, X } from "lucide-react";
 import { useState } from "react";
+import { StationDirectionsActions } from "@/components/stations/StationDirectionsActions";
+import { canNavigateToStation } from "@/utils/stationVerification";
 
-export type RoutePreviewStatus = "locating" | "manual" | "calculating" | "ready" | "error";
+export type RoutePreviewStatus = "resolving" | "locating" | "manual" | "calculating" | "ready" | "error";
 
 interface RoutePreviewPanelProps {
   station: ChargingStation;
@@ -62,9 +64,10 @@ export default function RoutePreviewPanel({
   return <aside aria-label="Route preview" className="route-preview-content">
     <Button variant="ghost" size="sm" onClick={onClose} aria-label="Close route preview"><X aria-hidden="true" />Back</Button>
     <h2>{station.name}</h2><p className="text-sm text-muted-foreground">{station.address}</p>
-    {(status==="locating"||status==="calculating")&&<p className="route-status" role="status">{status==="locating"?"Finding your location…":"Finding your route…"}</p>}
+    {(status==="resolving"||status==="locating"||status==="calculating")&&<p className="route-status" role="status">{status==="resolving"?"Finding the destination…":status==="locating"?"Finding your location…":"Finding your route…"}</p>}
+    {(station.temporaryDestination || station.locationEvidence?.precision === "site" || station.locationEvidence?.precision === "host") && <p className="caption">{station.geocodingAddress?.destinationContext === "host" ? "Host location" : "Site address"} · charger entrance not verified</p>}
     {error&&<p role="alert" className="action-error">{error}</p>}
-    {(status==="manual"||status==="error")&&!route&&<section className="stack manual-route">
+    {(status==="manual"||status==="error")&&!route&&canNavigateToStation(station)&&<section className="stack manual-route">
       <h3>Starting location</h3><p className="text-sm text-muted-foreground">Enter coordinates or retry location access.</p>
       <label>Latitude<Input id="navigation-start-latitude" inputMode="decimal" value={latitude} onChange={e=>setLatitude(e.target.value)} aria-invalid={latitude!==""&&parsedLatitude===null} /></label>
       <label>Longitude<Input id="navigation-start-longitude" inputMode="decimal" value={longitude} onChange={e=>setLongitude(e.target.value)} aria-invalid={longitude!==""&&parsedLongitude===null} /></label>
@@ -72,6 +75,7 @@ export default function RoutePreviewPanel({
       <Button variant="secondary" onClick={onRetryLocation}>Retry location</Button>
       {canUseDemoRoute&&status==="error"&&<Button variant="ghost" onClick={onUseDemoRoute}>Explore demo route</Button>}
     </section>}
+    {status==="error"&&!route&&!canNavigateToStation(station)&&<Button variant="secondary" onClick={onRetryLocation}>Retry address</Button>}
     {route&&status==="ready"&&<>
       <div className="route-numbers"><strong>{formatNavigationDuration(route.durationMillis)}</strong><strong>{formatNavigationDistance(route.distanceMeters)}</strong></div>
       <p className="route-source" role="note">{route.source==="demo"?"Demo route · simulated path and time":route.source==="mapbox-directions"?"Live Mapbox road route · Estimated":"Live Google road route · Estimated"}</p>
@@ -84,5 +88,6 @@ export default function RoutePreviewPanel({
         {route.alternatives?.map((alternative,index)=><Button key={index} variant="secondary" className="w-full" onClick={()=>onSelectAlternative?.(alternative)}>Alternative {index+1} · {formatNavigationDuration(alternative.durationMillis)}</Button>)}
       </details>
     </>}
+    <details className="route-details"><summary>Other options</summary><StationDirectionsActions station={station} /></details>
   </aside>;
 }

@@ -18,6 +18,11 @@ export interface ChargingSessionDocument extends Document {
   connectorType?: string;
   stationProvenance?: "verified" | "unverified" | "demonstration" | "unknown";
   currency?: string;
+  connectorEvidence?: "station-listed" | "user-reported";
+  reportedEnergyKWh?: number | null;
+  reportedCost?: number | null;
+  reportedCurrency?: string | null;
+  reportedAt?: Date;
   creationIdempotencyKey?: string;
   creationPayloadHash?: string;
   batteryLevelStartSource?: "unknown" | "user-reported";
@@ -62,6 +67,11 @@ const ChargingSessionSchema = new Schema<ChargingSessionDocument>(
     connectorType: String,
     stationProvenance: { type: String, enum: ["verified", "unverified", "demonstration", "unknown"] },
     currency: String,
+    connectorEvidence: { type: String, enum: ["station-listed", "user-reported"] },
+    reportedEnergyKWh: { type: Number, min: 0, max: 1000000 },
+    reportedCost: { type: Number, min: 0, max: 1000000000000 },
+    reportedCurrency: { type: String, match: /^[A-Z]{3}$/ },
+    reportedAt: Date,
     creationIdempotencyKey: String,
     creationPayloadHash: String,
     batteryLevelStartSource: { type: String, enum: ["unknown", "user-reported"] },

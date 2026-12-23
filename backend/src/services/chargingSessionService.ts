@@ -3,6 +3,9 @@ import { getPrimaryVehicle } from "./vehicleService.js";
 import { ChargingSessionError, connectorCompatibility, resolveStationConnector, sessionPayloadHash, recordedDuration, lagosMonthStart, lagosMonthEnd } from "./chargingIntegrity.js";
 import { requireSessionIndexes } from "./chargingSessionIndexes.js";
 import { aggregateSessionStats } from "./chargingStatistics.js";
+import type { ReportedSessionValues } from "../schemas/chargingSession.js";
+import { VEHICLE_CONNECTOR_TYPES } from "../models/Vehicle.js";
+import { normalizeVehicleMake, normalizeVehicleModel } from "./vehicleCatalog/identityOptions.js";
 import mongoose from "mongoose";
 import { connectToDatabase } from "../lib/db.js";
 import { ChargingSession } from "../models/ChargingSession.js";
@@ -14,7 +17,7 @@ import {
   type GetSessionsRequest,
   type UpdateActiveSessionRequest,
 } from "../schemas/chargingSession.js";
-import { getCompanyStations, getDemonstrationStationName, getDemonstrationStationIds } from "./chargingStationService.js";
+import { getCompanyStations, getStationById, getDemonstrationStationName, getDemonstrationStationIds } from "./chargingStationService.js";
 
 /**
  * Convert MongoDB document to API response format
@@ -57,6 +60,11 @@ export function sessionToResponse(doc: any): ChargingSessionType {
     connectorType: doc.connectorType,
     stationProvenance: demonstrationName ? "demonstration" : doc.stationProvenance ?? "unknown",
     currency: doc.currency,
+    connectorEvidence: doc.connectorEvidence,
+    reportedEnergyKWh: typeof doc.reportedEnergyKWh === "number" && Number.isFinite(doc.reportedEnergyKWh) && doc.reportedEnergyKWh >= 0 ? doc.reportedEnergyKWh : null,
+    reportedCost: typeof doc.reportedCost === "number" && Number.isFinite(doc.reportedCost) && doc.reportedCost >= 0 ? doc.reportedCost : null,
+    reportedCurrency: doc.reportedCurrency ?? null,
+    reportedAt: doc.reportedAt?.toISOString(),
     energyDelivered: verifiedMetric(doc.energyDelivered),
     totalCost: verifiedMetric(doc.totalCost),
     averagePower: verifiedMetric(doc.averagePower),
@@ -76,7 +84,10 @@ export function sessionToResponse(doc: any): ChargingSessionType {
     status: doc.status,
     stationRating: doc.stationRating,
     stationAddress: doc.stationAddress,
-    stationLocation: doc.stationLocation,
+    stationLocation: typeof doc.stationLocation?.lat === "number" && Number.isFinite(doc.stationLocation.lat) &&
+      typeof doc.stationLocation?.lng === "number" && Number.isFinite(doc.stationLocation.lng)
+      ? { lat: doc.stationLocation.lat, lng: doc.stationLocation.lng }
+      : undefined,
     stationPricePerKWh: doc.stationPricePerKWh,
     stationPowerOutput: doc.stationPowerOutput,
     stationConnectorTypes: doc.stationConnectorTypes,
@@ -131,20 +142,26 @@ export function calculateEstimatedChargingTime(
  */
 export async function validateSessionStart(userId: string, request: { stationId: string; vehicleId?: string }) {
   await connectToDatabase();
-  const station = (await getCompanyStations()).find(s=>s.id===request.stationId);
+  const station = await getStationById(request.stationId);
   if (!station) throw new ChargingSessionError("This station is no longer listed",404);
-  if (!Number.isFinite(station.location.lat) || !Number.isFinite(station.location.lng) || Math.abs(station.location.lat)>90 || Math.abs(station.location.lng)>180) throw new ChargingSessionError("This station's location is unavailable");
+  if (station.verification?.access === "restricted" || station.manualSessionEligible !== true && station.verification && station.verification.access !== "reported-public") throw new ChargingSessionError("This installation is not eligible for a consumer session record");
   const vehicle = await getPrimaryVehicle(userId);
   if (!vehicle) throw new ChargingSessionError("Confirm your vehicle before starting a session",409);
   if (request.vehicleId && request.vehicleId!==vehicle.id) throw new ChargingSessionError("Your selected vehicle has changed. Review the session again.",409);
   let vehicleConnectors: string[] = vehicle.supportedConnectorTypes ?? [];
   if (!vehicleConnectors.length && vehicle.catalogueVariantId) {
-    const normalize=(v:string)=>v.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g,"");
-    const entry=await VehicleSpecification.findOne({_id:vehicle.catalogueVariantId,"identity.makeNormalized":normalize(vehicle.make),"identity.modelNormalized":normalize(vehicle.model),"identity.year":vehicle.year}).lean();
+    const entry=await VehicleSpecification.findOne({_id:vehicle.catalogueVariantId,"identity.makeNormalized":normalizeVehicleMake(vehicle.make),"identity.modelNormalized":normalizeVehicleModel(vehicle.make,vehicle.model),"identity.year":vehicle.year}).lean();
     vehicleConnectors=(entry?.connectors??[]).map(c=>c.standard);
   }
   await requireSessionIndexes();
-  return { station, vehicle, connectors: station.connectorTypes.map((type,index)=>({ id: `${station.id}-c${index+1}`, type, compatibility:connectorCompatibility(vehicleConnectors,type) })) };
+  const listed = station.connectorTypes.length > 0;
+  const choices = listed ? station.connectorTypes : [...VEHICLE_CONNECTOR_TYPES];
+  const connectors = choices.map((type,index) => {
+    const compatibility = connectorCompatibility(vehicleConnectors,type);
+    return { id: station.manualSessionEligible ? `${station.id}::${type}` : `${station.id}-c${index+1}`, type, source: listed ? "station-listed" : "user-reported", compatibility: listed || compatibility === "incompatible" ? compatibility : "unknown" as const, recordOnly: false };
+  });
+  if (station.manualSessionEligible) connectors.push({ id: `${station.id}-unknown`, type: "Not recorded", source: "user-reported", compatibility: "unknown", recordOnly: true });
+  return { station, vehicle, connectors, connectorOptional: station.manualSessionEligible === true };
 }
 
 export async function getSessionById(userId: string, sessionId: string) {
@@ -170,15 +187,18 @@ export async function startChargingSession(userId: string, request: StartChargin
     return {success:true,data:sessionToResponse(replay)};
   }
   const {station,vehicle,connectors}=await validateSessionStart(userId,request);
-  const connectorType=resolveStationConnector(station,request);
-  const compatibility=connectors.find(c=>c.type===connectorType)!.compatibility;
+  const recordOnly = station.manualSessionEligible === true && request.connectorId === `${station.id}-unknown`;
+  if (recordOnly && request.connectorType) throw new ChargingSessionError("An unrecorded connector cannot claim a connector type");
+  const connectorType=recordOnly ? undefined : resolveStationConnector({...station, connectorTypes: connectors.filter(connector=>!connector.recordOnly).map(connector => connector.type)},request);
+  const compatibility=recordOnly ? "unknown" : connectors.find(c=>c.type===connectorType)!.compatibility;
   if (compatibility==="incompatible")throw new ChargingSessionError("This connector does not match your vehicle");
-  if (compatibility==="unknown"&&!request.compatibilityAcknowledged)throw new ChargingSessionError("Confirm the connector on your vehicle before continuing");
+  if (!recordOnly && compatibility==="unknown"&&!request.compatibilityAcknowledged)throw new ChargingSessionError("Confirm the connector on your vehicle before continuing");
   const session=new ChargingSession({userId,stationId:station.id,stationName:station.name,connectorId:request.connectorId,connectorType,
     vehicleId:vehicle.id,vehicle:{make:vehicle.make,model:vehicle.model,year:vehicle.year,trim:vehicle.trim},
     batteryLevelStart:request.batteryLevelStart??null,batteryLevelStartSource:request.batteryLevelStart===undefined?"unknown":"user-reported",batteryLevel:null,batteryLevelSource:"unknown",
     sessionMode:"app-managed",metricProvenance:"unverified",status:"active",duration:0,energyDelivered:null,totalCost:null,averagePower:null,
-    stationAddress:station.address,stationLocation:station.location,stationPricePerKWh:station.pricePerKWh,stationPowerOutput:station.powerOutput,
+    connectorEvidence: recordOnly ? undefined : station.connectorTypes.length ? "station-listed" : "user-reported",
+    stationAddress:station.address,stationLocation:station.location ?? undefined,stationPricePerKWh:station.pricePerKWh,stationPowerOutput:station.powerOutput,
     stationConnectorTypes:station.connectorTypes,stationAmenities:station.amenities,stationOperatingHours:station.operatingHours,stationIsCompanyStation:station.isCompanyStation,
     stationProvenance:station.listingStatus??"unverified",currency:station.pricePerKWh===undefined?undefined:"NGN",creationIdempotencyKey:idempotencyKey,creationPayloadHash:hash});
   try {await session.save();return {success:true,data:sessionToResponse(session)}}
@@ -247,6 +267,17 @@ export async function getUserStats(userId:string,request?:{filter?:"all-time"|"t
   const period=request?.filter??"all-time",scope=request?.scope??"real";
   const query:any={userId,status:"completed",...sessionScopeFilter(scope)};
   if(period==="this-month")query.startTime={$gte:lagosMonthStart(),$lt:lagosMonthEnd()};
-  const records=await ChargingSession.find(query).select("stationId startTime endTime duration energyDelivered totalCost metricProvenance currency status").lean();
+  const records=await ChargingSession.find(query).select("stationId startTime endTime duration energyDelivered totalCost metricProvenance currency status reportedEnergyKWh reportedCost reportedCurrency").lean();
   return {...aggregateSessionStats(records),period,scope};
+}
+
+export async function saveReportedSessionValues(userId: string, sessionId: string, values: ReportedSessionValues) {
+  await connectToDatabase();
+  if (!mongoose.isValidObjectId(sessionId)) throw new ChargingSessionError("Session not found", 404);
+  const changes: Record<string, unknown> = { reportedAt: new Date() };
+  if (values.reportedEnergyKWh !== undefined) changes.reportedEnergyKWh = values.reportedEnergyKWh;
+  if (values.reportedCost !== undefined) { changes.reportedCost = values.reportedCost; changes.reportedCurrency = values.reportedCost === null ? null : values.reportedCurrency; }
+  const record = await ChargingSession.findOneAndUpdate({ _id: sessionId, userId, status: { $in: ["active", "completed"] } }, { $set: changes }, { new: true, runValidators: true });
+  if (!record) throw new ChargingSessionError("Session not found or cannot be updated", 404);
+  return { success: true, data: sessionToResponse(record) };
 }

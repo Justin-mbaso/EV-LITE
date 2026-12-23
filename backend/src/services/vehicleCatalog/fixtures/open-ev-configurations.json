@@ -1,0 +1,2326 @@
+{
+  "version": "v1.24.0",
+  "vehicles": [
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "tesla",
+        "name": "Tesla"
+      },
+      "model": {
+        "slug": "cybertruck",
+        "name": "Cybertruck"
+      },
+      "year": 2024,
+      "trim": {
+        "slug": "awd",
+        "name": "All-Wheel Drive"
+      },
+      "vehicle_type": "pickup",
+      "powertrain": {
+        "drivetrain": "awd",
+        "system_power_kw": 447.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 230.0
+          },
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 217.0
+          }
+        ]
+      },
+      "battery": {
+        "manufacturer": "Tesla",
+        "chemistry": "nmc",
+        "pack_capacity_kwh_gross": 123.0,
+        "pack_capacity_kwh_net": 122.0,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "nacs",
+          "location": {
+            "side": "left",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.5
+        },
+        "dc": {
+          "max_power_kw": 250.0,
+          "architecture_voltage_class": "800v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "epa",
+            "range_km": 515.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Tesla Cybertruck Specifications",
+          "url": "https://www.tesla.com/cybertruck",
+          "accessed_at": "2025-12-28T00:00:00Z"
+        }
+      ],
+      "unique_code": "tesla:cybertruck:2024:cybertruck",
+      "markets": [
+        "US"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2024
+      },
+      "body": {
+        "style": "pickup",
+        "doors": 4,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 5683.0,
+        "width_mm": 2032.0,
+        "height_mm": 1790.0,
+        "wheelbase_mm": 3624.0,
+        "ground_clearance_mm": 408.0
+      },
+      "weights": {
+        "curb_weight_kg": 3020.0
+      },
+      "capacity": {
+        "cargo_l": 1897.0,
+        "towing_braked_kg": 4990.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 4.1,
+        "top_speed_kmh": 180.0
+      },
+      "pricing": {
+        "msrp": [
+          {
+            "currency": "USD",
+            "amount": 79990.0,
+            "country": "US",
+            "year": 2024
+          }
+        ]
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "nissan",
+        "name": "Nissan"
+      },
+      "model": {
+        "slug": "ariya",
+        "name": "Ariya"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "engage",
+        "name": "Engage"
+      },
+      "vehicle_type": "suv",
+      "powertrain": {
+        "drivetrain": "fwd",
+        "system_power_kw": 160.0,
+        "system_torque_nm": 300.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 160.0,
+            "torque_nm": 300.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "li-ion",
+        "cathode_material": "nmc",
+        "pack_capacity_kwh_gross": 63.0,
+        "pack_capacity_kwh_net": 63.0,
+        "thermal_management": "liquid",
+        "heat_pump": true,
+        "preconditioning": {
+          "supported": true,
+          "modes": [
+            "scheduled",
+            "manual"
+          ]
+        },
+        "warranty": {
+          "years": 8,
+          "distance_km": 160000,
+          "capacity_retention_percent": 70.0
+        }
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs1",
+          "location": {
+            "side": "right",
+            "position": "front"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 7.4,
+          "phases": 1
+        },
+        "dc": {
+          "max_power_kw": 130.0,
+          "architecture_voltage_class": "400v"
+        },
+        "protocols": {
+          "dc": [
+            "din_70121",
+            "iso_15118_2"
+          ],
+          "plug_and_charge": true
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "epa",
+            "range_km": 383.0
+          },
+          {
+            "cycle": "wltp",
+            "range_km": 430.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Nissan Ariya 2023 Official Specifications",
+          "url": "https://www.nissanusa.com/vehicles/electric-cars/ariya.html",
+          "accessed_at": "2025-12-29T00:00:00Z"
+        },
+        {
+          "type": "regulatory",
+          "title": "EPA Fuel Economy Data - Nissan Ariya 2023",
+          "url": "https://www.fueleconomy.gov",
+          "accessed_at": "2025-12-29T00:00:00Z",
+          "publisher": "EPA"
+        }
+      ],
+      "unique_code": "nissan:ariya:2023:ariya",
+      "markets": [
+        "US",
+        "BR",
+        "DE",
+        "GB",
+        "FR",
+        "PT",
+        "IT",
+        "CN",
+        "JP"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "crossover",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4595.0,
+        "width_mm": 1850.0,
+        "height_mm": 1655.0,
+        "wheelbase_mm": 2775.0
+      },
+      "weights": {
+        "curb_weight_kg": 1920.0
+      },
+      "capacity": {
+        "cargo_l": 466.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 7.5,
+        "top_speed_kmh": 160.0
+      },
+      "wheels_tires": {
+        "standard_wheel_size_in": 19.0,
+        "tire_sizes": [
+          "235/55R19"
+        ]
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "byd",
+        "name": "BYD"
+      },
+      "model": {
+        "slug": "dolphin",
+        "name": "Dolphin"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "premium",
+        "name": "Premium"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "fwd",
+        "system_power_kw": 150.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 150.0
+          }
+        ]
+      },
+      "battery": {
+        "manufacturer": "BYD",
+        "chemistry": "lfp",
+        "pack_capacity_kwh_gross": 60.48,
+        "pack_capacity_kwh_net": 60.0,
+        "thermal_management": "liquid",
+        "warranty": {
+          "years": 8,
+          "distance_km": 150000,
+          "capacity_retention_percent": 70.0
+        }
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3,
+          "frequency_hz": 60.0
+        },
+        "dc": {
+          "max_power_kw": 80.0,
+          "architecture_voltage_class": "400v"
+        },
+        "protocols": {
+          "dc": [
+            "iso_15118_2"
+          ],
+          "plug_and_charge": false
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "wltp",
+            "range_km": 427.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "BYD Australia Official Website - Dolphin Premium 2023",
+          "url": "https://www.byd.com/au/car/dolphin",
+          "accessed_at": "2025-12-28T00:00:00Z"
+        },
+        {
+          "type": "community",
+          "title": "EV Central Australia - BYD Dolphin Specifications",
+          "url": "https://evcentral.com.au/",
+          "accessed_at": "2025-12-28T00:00:00Z"
+        }
+      ],
+      "unique_code": "byd:dolphin:2023:dolphin_extended_range",
+      "variant": {
+        "slug": "extended_range",
+        "name": "Extended Range",
+        "kind": "battery_upgrade"
+      },
+      "markets": [
+        "BR",
+        "DE",
+        "FR",
+        "IT",
+        "PT",
+        "GB",
+        "CN",
+        "AU",
+        "NZ",
+        "TH",
+        "SG",
+        "MX"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "hatchback",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4290.0,
+        "width_mm": 1770.0,
+        "height_mm": 1550.0,
+        "wheelbase_mm": 2700.0
+      },
+      "weights": {
+        "curb_weight_kg": 1520.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 7.0,
+        "top_speed_kmh": 160.0
+      },
+      "pricing": {
+        "msrp": [
+          {
+            "currency": "BRL",
+            "amount": 189800.0,
+            "country": "BR",
+            "year": 2023
+          }
+        ]
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "mg",
+        "name": "MG Motor"
+      },
+      "model": {
+        "slug": "cyberster",
+        "name": "Cyberster"
+      },
+      "year": 2025,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "awd",
+        "system_power_kw": 375.0,
+        "system_torque_nm": 725.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 150.0,
+            "torque_nm": 250.0
+          },
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 225.0,
+            "torque_nm": 475.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "li-ion",
+        "pack_capacity_kwh_gross": 77.0,
+        "pack_capacity_kwh_net": 73.0,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3
+        },
+        "dc": {
+          "max_power_kw": 150.0,
+          "architecture_voltage_class": "400v"
+        },
+        "charging_time": {
+          "dc": [
+            {
+              "charger_power_kw": 150.0,
+              "from_soc_percent": 10.0,
+              "to_soc_percent": 80.0,
+              "time_min": 38.0
+            }
+          ]
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "wltp",
+            "range_km": 342.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "MG Motor Brazil - Cyberster Launch",
+          "url": "https://www.mgmotor.com.br",
+          "accessed_at": "2025-12-29T00:00:00Z"
+        },
+        {
+          "type": "press",
+          "title": "MG Cyberster chega ao Brasil com 510 cv",
+          "url": "https://www.band.com.br/bandmotor/noticias/mg-motor-chega-oficialmente-no-brasil-com-tres-evs-precos-202511131426",
+          "accessed_at": "2025-12-29T00:00:00Z",
+          "publisher": "Band.com.br"
+        }
+      ],
+      "unique_code": "mg:cyberster:2025:cyberster",
+      "markets": [
+        "BR",
+        "CN",
+        "GB",
+        "DE",
+        "FR",
+        "IT",
+        "PT"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2025
+      },
+      "body": {
+        "style": "convertible",
+        "doors": 2,
+        "seats": 2
+      },
+      "weights": {
+        "curb_weight_kg": 1985.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 3.2,
+        "top_speed_kmh": 200.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "geely",
+        "name": "Geely"
+      },
+      "model": {
+        "slug": "ex2",
+        "name": "EX2"
+      },
+      "year": 2025,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "fwd",
+        "system_power_kw": 85.0,
+        "system_torque_nm": 150.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 85.0,
+            "torque_nm": 150.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "lfp",
+        "pack_capacity_kwh_gross": 30.0,
+        "pack_capacity_kwh_net": 28.0,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "left",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 7.0,
+          "phases": 1
+        },
+        "dc": {
+          "max_power_kw": 50.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "cltc",
+            "range_km": 310.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Geely EX2 Official Specifications",
+          "url": "https://www.geelybrasil.com.br/ex2/",
+          "accessed_at": "2025-01-28T00:00:00Z"
+        },
+        {
+          "type": "press",
+          "title": "Geely EX2 Technical Sheet",
+          "url": "https://static.autoforce.com/plugins/files/clientes/geely-brasil/produtos/ws/Ficha_Tecnica_GEELY_EX2.pdf",
+          "accessed_at": "2025-01-28T00:00:00Z",
+          "publisher": "Geely Brasil"
+        }
+      ],
+      "unique_code": "geely:ex2:2025:ex2",
+      "markets": [
+        "CN",
+        "BR"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2025
+      },
+      "body": {
+        "style": "hatchback",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4135.0,
+        "width_mm": 1805.0,
+        "height_mm": 1580.0,
+        "wheelbase_mm": 2650.0
+      },
+      "weights": {
+        "curb_weight_kg": 1300.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 9.5,
+        "top_speed_kmh": 150.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "nio",
+        "name": "NIO"
+      },
+      "model": {
+        "slug": "ec6",
+        "name": "EC6"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "suv",
+      "powertrain": {
+        "drivetrain": "awd",
+        "system_power_kw": 480.0,
+        "system_torque_nm": 850.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 180.0
+          },
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 300.0
+          }
+        ]
+      },
+      "battery": {
+        "manufacturer": "CATL",
+        "chemistry": "nmc",
+        "pack_capacity_kwh_gross": 75.0,
+        "pack_capacity_kwh_net": 70.0,
+        "thermal_management": "liquid",
+        "heat_pump": true
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        },
+        {
+          "kind": "dc_only",
+          "connector": "gb_t_dc",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3
+        },
+        "dc": {
+          "max_power_kw": 200.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "cltc",
+            "range_km": 465.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "NIO EC6 Official Specifications",
+          "url": "https://www.nio.com/ec6",
+          "accessed_at": "2025-12-29T00:00:00Z"
+        }
+      ],
+      "unique_code": "nio:ec6:2023:ec6",
+      "markets": [
+        "CN",
+        "DE",
+        "GB",
+        "FR",
+        "PT",
+        "IT"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "coupe",
+        "doors": 5,
+        "seats": 5,
+        "rows": 2
+      },
+      "dimensions": {
+        "length_mm": 4850.0,
+        "width_mm": 1965.0,
+        "height_mm": 1731.0,
+        "wheelbase_mm": 2900.0
+      },
+      "weights": {
+        "curb_weight_kg": 2350.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 4.7,
+        "top_speed_kmh": 200.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "xpeng",
+        "name": "XPeng"
+      },
+      "model": {
+        "slug": "g6",
+        "name": "G6"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "awd_performance",
+        "name": "AWD Performance"
+      },
+      "vehicle_type": "suv",
+      "powertrain": {
+        "drivetrain": "awd",
+        "system_power_kw": 358.0,
+        "system_torque_nm": 660.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 140.0,
+            "torque_nm": 220.0
+          },
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 218.0,
+            "torque_nm": 440.0
+          }
+        ]
+      },
+      "battery": {
+        "manufacturer": "CALB",
+        "chemistry": "nmc",
+        "pack_capacity_kwh_gross": 87.5,
+        "pack_capacity_kwh_net": 87.5,
+        "thermal_management": "liquid",
+        "heat_pump": true
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "gb_t_dc",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3
+        },
+        "dc": {
+          "max_power_kw": 280.0,
+          "architecture_voltage_class": "800v"
+        },
+        "protocols": {
+          "dc": [
+            "din_70121",
+            "iso_15118_2"
+          ]
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "cltc",
+            "range_km": 700.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "XPeng G6 AWD Performance Specifications",
+          "url": "https://www.xpeng.com/en/models/g6",
+          "accessed_at": "2025-01-15T00:00:00Z"
+        }
+      ],
+      "unique_code": "xpeng:g6:2023:g6_awd_performance",
+      "variant": {
+        "slug": "awd_performance",
+        "name": "AWD Performance",
+        "kind": "performance_package"
+      },
+      "markets": [
+        "CN"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "crossover",
+        "doors": 5,
+        "seats": 5,
+        "rows": 2
+      },
+      "dimensions": {
+        "length_mm": 4753.0,
+        "width_mm": 1920.0,
+        "height_mm": 1650.0,
+        "wheelbase_mm": 2890.0
+      },
+      "weights": {
+        "curb_weight_kg": 2116.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 4.13,
+        "top_speed_kmh": 202.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "changan",
+        "name": "Changan"
+      },
+      "model": {
+        "slug": "deepal_l07",
+        "name": "Deepal L07"
+      },
+      "year": 2025,
+      "trim": {
+        "slug": "standard",
+        "name": "Standard"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "rwd",
+        "system_power_kw": 160.0,
+        "system_torque_nm": 320.0,
+        "motors": [
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 160.0,
+            "torque_nm": 320.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "lfp",
+        "pack_capacity_kwh_gross": 58.0,
+        "pack_capacity_kwh_net": 56.0,
+        "thermal_management": "liquid",
+        "preconditioning": {
+          "supported": true
+        }
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "gb_t_dc",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        },
+        {
+          "kind": "ac_only",
+          "connector": "gb_t_ac",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 7.0,
+          "phases": 1
+        },
+        "dc": {
+          "max_power_kw": 80.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "cltc",
+            "range_km": 515.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Deepal L07 Official Specifications",
+          "url": "https://www.deepal.com.cn",
+          "accessed_at": "2025-01-28T00:00:00Z"
+        }
+      ],
+      "unique_code": "changan:deepal_l07:2025:deepal_l07",
+      "markets": [
+        "CN"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2025
+      },
+      "body": {
+        "style": "sedan",
+        "doors": 4,
+        "seats": 5
+      },
+      "weights": {
+        "curb_weight_kg": 1865.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 7.5,
+        "top_speed_kmh": 180.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "chery",
+        "name": "Chery"
+      },
+      "model": {
+        "slug": "eq7",
+        "name": "eQ7"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "suv",
+      "powertrain": {
+        "drivetrain": "fwd",
+        "system_power_kw": 155.0,
+        "system_torque_nm": 285.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 155.0,
+            "torque_nm": 285.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "li-ion",
+        "pack_capacity_kwh_gross": 67.12,
+        "pack_capacity_kwh_net": 64.0,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "gb_t_dc",
+          "location": {
+            "side": "left",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 1
+        },
+        "dc": {
+          "max_power_kw": 80.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "cltc",
+            "range_km": 512.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "press",
+          "title": "Chery eQ7 Electric SUV",
+          "url": "https://en.wikipedia.org/wiki/Chery_eQ7",
+          "accessed_at": "2025-12-29T00:00:00Z",
+          "publisher": "Wikipedia"
+        }
+      ],
+      "unique_code": "chery:eq7:2023:eq7",
+      "markets": [
+        "CN"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "crossover",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4675.0,
+        "width_mm": 1910.0,
+        "height_mm": 1660.0,
+        "wheelbase_mm": 2830.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "dongfeng",
+        "name": "Dongfeng"
+      },
+      "model": {
+        "slug": "epi_007",
+        "name": "eπ 007"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "rwd",
+        "system_power_kw": 200.0,
+        "system_torque_nm": 320.0,
+        "motors": [
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 200.0,
+            "torque_nm": 320.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "lfp",
+        "pack_capacity_kwh_gross": 70.26,
+        "pack_capacity_kwh_net": 66.0,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "gb_t_dc",
+          "location": {
+            "side": "left",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3
+        },
+        "dc": {
+          "max_power_kw": 150.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "cltc",
+            "range_km": 620.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "press",
+          "title": "Dongfeng eπ 007",
+          "url": "https://en.wikipedia.org/wiki/Dongfeng_e%CF%80_007",
+          "accessed_at": "2025-12-29T00:00:00Z",
+          "publisher": "Wikipedia"
+        }
+      ],
+      "unique_code": "dongfeng:epi_007:2023:epi_007",
+      "markets": [
+        "CN"
+      ],
+      "availability": {
+        "status": "announced",
+        "start_year": 2024
+      },
+      "body": {
+        "style": "sedan",
+        "doors": 4,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4880.0,
+        "width_mm": 1895.0,
+        "height_mm": 1460.0,
+        "wheelbase_mm": 2915.0
+      },
+      "weights": {
+        "curb_weight_kg": 1850.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 6.8,
+        "top_speed_kmh": 165.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "leapmotor",
+        "name": "Leapmotor"
+      },
+      "model": {
+        "slug": "b01",
+        "name": "B01"
+      },
+      "year": 2025,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "rwd",
+        "system_power_kw": 132.0,
+        "motors": [
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 132.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "lfp",
+        "pack_capacity_kwh_gross": 67.1,
+        "pack_capacity_kwh_net": 62.0,
+        "thermal_management": "liquid",
+        "heat_pump": true
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "left",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3
+        },
+        "dc": {
+          "max_power_kw": 120.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "cltc",
+            "range_km": 650.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Leapmotor B01 2025 Official Specifications",
+          "url": "https://www.leapmotor.com/b01",
+          "accessed_at": "2025-01-28T00:00:00Z"
+        },
+        {
+          "type": "press",
+          "title": "Leapmotor B01 Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Leapmotor_B01",
+          "accessed_at": "2025-01-28T00:00:00Z",
+          "publisher": "Wikipedia"
+        }
+      ],
+      "unique_code": "leapmotor:b01:2025:b01",
+      "markets": [
+        "CN"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2025
+      },
+      "body": {
+        "style": "sedan",
+        "doors": 4,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4770.0,
+        "width_mm": 1880.0,
+        "height_mm": 1490.0,
+        "wheelbase_mm": 2735.0
+      },
+      "weights": {
+        "curb_weight_kg": 1711.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 7.5,
+        "top_speed_kmh": 180.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "gac_aion",
+        "name": "GAC Aion"
+      },
+      "model": {
+        "slug": "aion_es",
+        "name": "Aion ES"
+      },
+      "year": 2024,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "fwd",
+        "system_power_kw": 100.0,
+        "system_torque_nm": 225.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 100.0,
+            "torque_nm": 225.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "lfp",
+        "pack_capacity_kwh_gross": 55.2,
+        "pack_capacity_kwh_net": 55.2,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 6.6,
+          "phases": 1
+        },
+        "dc": {
+          "max_power_kw": 68.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "nedc",
+            "range_km": 442.0
+          },
+          {
+            "cycle": "wltp",
+            "range_km": 314.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "GAC Aion ES 2024 Official Specifications",
+          "url": "https://www.gacgroup.com/pt-br/configuration/aion-es/2024",
+          "accessed_at": "2025-01-28T00:00:00Z"
+        }
+      ],
+      "unique_code": "gac_aion:aion_es:2024:aion_es",
+      "markets": [
+        "CN",
+        "BR",
+        "PT",
+        "GB",
+        "DE",
+        "FR",
+        "IT"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2024
+      },
+      "body": {
+        "style": "sedan",
+        "doors": 4,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4810.0,
+        "width_mm": 1880.0,
+        "height_mm": 1545.0,
+        "wheelbase_mm": 2750.0
+      },
+      "weights": {
+        "curb_weight_kg": 1658.0
+      },
+      "capacity": {
+        "cargo_l": 453.0
+      },
+      "performance": {
+        "top_speed_kmh": 130.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "gwm",
+        "name": "GWM"
+      },
+      "model": {
+        "slug": "haval_h6_gt",
+        "name": "Haval H6 GT"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "suv",
+      "powertrain": {
+        "drivetrain": "awd",
+        "system_power_kw": 289.0,
+        "system_torque_nm": 762.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 130.0,
+            "torque_nm": 300.0
+          },
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 150.0,
+            "torque_nm": 350.0
+          }
+        ],
+        "transmission": {
+          "gears": 2,
+          "type": "dct"
+        }
+      },
+      "battery": {
+        "manufacturer": "GWM",
+        "chemistry": "li-ion",
+        "pack_capacity_kwh_gross": 34.0,
+        "pack_capacity_kwh_net": 33.0,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "ac_only",
+          "connector": "type2",
+          "location": {
+            "side": "left",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 3.3,
+          "phases": 1,
+          "notes": "PHEV vehicle. Limited charging speed."
+        },
+        "dc": {
+          "max_power_kw": 50.0,
+          "architecture_voltage_class": "400v",
+          "notes": "DC fast charging available"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "nedc",
+            "range_km": 116.0,
+            "notes": "Electric-only range (Brazilian Inmetro cycle)"
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "GWM Brazil Official Website - Haval H6 GT 2023",
+          "url": "https://www.gwmmotors.com.br",
+          "accessed_at": "2025-12-28T00:00:00Z"
+        },
+        {
+          "type": "oem",
+          "title": "GWM Brazil Technical Sheet - Haval H6 GT 2025",
+          "url": "https://www.gwmmotors.com.br/content/dam/gwm/pages/br/pt/models/haval-h6-gt/FichaTecnica_Haval_H6_GT_2025_.pdf",
+          "accessed_at": "2025-12-28T00:00:00Z"
+        }
+      ],
+      "unique_code": "gwm:haval_h6_gt:2023:haval_h6_gt",
+      "markets": [
+        "BR",
+        "CN"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "suv",
+        "doors": 5,
+        "seats": 5,
+        "rows": 2
+      },
+      "dimensions": {
+        "length_mm": 4727.0,
+        "width_mm": 1940.0,
+        "height_mm": 1729.0,
+        "wheelbase_mm": 2738.0
+      },
+      "weights": {
+        "curb_weight_kg": 2050.0
+      },
+      "capacity": {
+        "cargo_l": 515.0,
+        "cargo_max_l": 1390.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 6.8,
+        "top_speed_kmh": 180.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "zeekr",
+        "name": "Zeekr"
+      },
+      "model": {
+        "slug": "001",
+        "name": "001"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "awd",
+        "system_power_kw": 400.0,
+        "system_torque_nm": 768.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 200.0
+          },
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 200.0
+          }
+        ]
+      },
+      "battery": {
+        "manufacturer": "CATL",
+        "chemistry": "nmc",
+        "pack_capacity_kwh_gross": 100.0,
+        "pack_capacity_kwh_net": 95.0,
+        "thermal_management": "liquid",
+        "heat_pump": true
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "left",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 22.0,
+          "phases": 3
+        },
+        "dc": {
+          "max_power_kw": 200.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "cltc",
+            "range_km": 741.0
+          },
+          {
+            "cycle": "wltp",
+            "range_km": 606.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Zeekr 001 Official Specifications",
+          "url": "https://www.zeekr.com/001",
+          "accessed_at": "2025-01-28T00:00:00Z"
+        },
+        {
+          "type": "press",
+          "title": "Zeekr 001 Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Zeekr_001",
+          "accessed_at": "2025-01-28T00:00:00Z",
+          "publisher": "Wikipedia"
+        }
+      ],
+      "unique_code": "zeekr:001:2023:001",
+      "markets": [
+        "CN",
+        "US",
+        "DE",
+        "GB",
+        "FR",
+        "PT",
+        "IT",
+        "BR",
+        "JP"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "shooting_brake",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4970.0,
+        "width_mm": 1999.0,
+        "height_mm": 1560.0,
+        "wheelbase_mm": 3005.0
+      },
+      "weights": {
+        "curb_weight_kg": 2290.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 3.8,
+        "top_speed_kmh": 200.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "hyundai",
+        "name": "Hyundai"
+      },
+      "model": {
+        "slug": "ioniq_5",
+        "name": "IONIQ 5"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "awd",
+        "name": "AWD"
+      },
+      "vehicle_type": "suv",
+      "powertrain": {
+        "drivetrain": "awd",
+        "system_power_kw": 239.0,
+        "system_torque_nm": 605.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 74.0,
+            "torque_nm": 255.0
+          },
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 165.0,
+            "torque_nm": 350.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "li-ion",
+        "pack_capacity_kwh_gross": 77.4,
+        "pack_capacity_kwh_net": 72.6,
+        "thermal_management": "liquid",
+        "warranty": {
+          "years": 8,
+          "distance_km": 160000,
+          "capacity_retention_percent": 70.0
+        }
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 1
+        },
+        "dc": {
+          "max_power_kw": 220.0,
+          "architecture_voltage_class": "800v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "wltp",
+            "range_km": 480.0
+          },
+          {
+            "cycle": "epa",
+            "range_km": 412.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Hyundai IONIQ 5 AWD Official Specifications",
+          "url": "https://www.hyundai.com",
+          "accessed_at": "2025-12-28T00:00:00Z"
+        }
+      ],
+      "unique_code": "hyundai:ioniq_5:2023:ioniq_5_awd",
+      "variant": {
+        "slug": "awd",
+        "name": "AWD",
+        "kind": "drivetrain_upgrade"
+      },
+      "markets": [
+        "US",
+        "BR",
+        "DE",
+        "GB",
+        "FR",
+        "PT",
+        "IT",
+        "CN",
+        "JP"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "crossover",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4635.0,
+        "width_mm": 1890.0,
+        "height_mm": 1605.0,
+        "wheelbase_mm": 3000.0
+      },
+      "weights": {
+        "curb_weight_kg": 2110.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 5.2,
+        "top_speed_kmh": 185.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "bmw",
+        "name": "BMW"
+      },
+      "model": {
+        "slug": "i4",
+        "name": "i4"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "edrive35",
+        "name": "eDrive35"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "rwd",
+        "system_power_kw": 210.0,
+        "motors": [
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 210.0
+          }
+        ]
+      },
+      "battery": {
+        "manufacturer": "BMW",
+        "chemistry": "nmc",
+        "pack_capacity_kwh_gross": 68.7,
+        "pack_capacity_kwh_net": 66.0,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0
+        },
+        "dc": {
+          "max_power_kw": 180.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "wltp",
+            "range_km": 483.0
+          },
+          {
+            "cycle": "epa",
+            "range_km": 418.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "BMW i4 eDrive35 2023",
+          "url": "https://www.bmw.com",
+          "accessed_at": "2025-12-28T00:00:00Z"
+        }
+      ],
+      "unique_code": "bmw:i4:2023:i4_edrive35",
+      "variant": {
+        "slug": "edrive35",
+        "name": "eDrive35"
+      },
+      "markets": [
+        "US",
+        "DE"
+      ],
+      "body": {
+        "style": "coupe",
+        "doors": 4,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4783.0,
+        "width_mm": 1852.0,
+        "height_mm": 1448.0,
+        "wheelbase_mm": 2856.0
+      },
+      "weights": {
+        "curb_weight_kg": 1945.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 5.8,
+        "top_speed_kmh": 190.0
+      },
+      "pricing": {
+        "msrp": [
+          {
+            "currency": "USD",
+            "amount": 53995.0,
+            "country": "US",
+            "year": 2023
+          }
+        ]
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "volkswagen",
+        "name": "Volkswagen"
+      },
+      "model": {
+        "slug": "id_3",
+        "name": "ID.3"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "pro",
+        "name": "PRO"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "rwd",
+        "system_power_kw": 150.0,
+        "system_torque_nm": 310.0,
+        "motors": [
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 150.0,
+            "torque_nm": 310.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "li-ion",
+        "pack_capacity_kwh_gross": 62.0,
+        "pack_capacity_kwh_net": 58.0,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3
+        },
+        "dc": {
+          "max_power_kw": 135.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "wltp",
+            "range_km": 428.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Volkswagen ID.3 PRO 2023 Official Specifications",
+          "url": "https://www.volkswagen.de",
+          "accessed_at": "2025-01-15T00:00:00Z"
+        }
+      ],
+      "unique_code": "volkswagen:id_3:2023:id_3",
+      "markets": [
+        "US",
+        "BR",
+        "DE",
+        "GB",
+        "FR",
+        "PT",
+        "IT",
+        "CN",
+        "JP"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "hatchback",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4261.0,
+        "width_mm": 1809.0,
+        "height_mm": 1552.0,
+        "wheelbase_mm": 2765.0
+      },
+      "weights": {
+        "curb_weight_kg": 1830.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 7.3,
+        "top_speed_kmh": 160.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "toyota",
+        "name": "Toyota"
+      },
+      "model": {
+        "slug": "bz3",
+        "name": "bZ3"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "rwd",
+        "system_power_kw": 180.0,
+        "system_torque_nm": 303.0,
+        "motors": [
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 180.0,
+            "torque_nm": 303.0
+          }
+        ]
+      },
+      "battery": {
+        "manufacturer": "BYD",
+        "chemistry": "lfp",
+        "pack_capacity_kwh_gross": 65.3,
+        "pack_capacity_kwh_net": 65.0,
+        "pack_voltage_nominal_v": 400.0,
+        "thermal_management": "liquid",
+        "heat_pump": true,
+        "preconditioning": {
+          "supported": true,
+          "modes": [
+            "scheduled",
+            "manual"
+          ]
+        }
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "gb_t_dc",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 7.0,
+          "phases": 1
+        },
+        "dc": {
+          "max_power_kw": 80.0,
+          "architecture_voltage_class": "400v"
+        },
+        "protocols": {
+          "dc": [
+            "gb_t"
+          ]
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "cltc",
+            "range_km": 600.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Toyota bZ3 Official Specifications China",
+          "url": "https://www.toyota.com.cn/bz3",
+          "accessed_at": "2025-12-29T00:00:00Z"
+        }
+      ],
+      "unique_code": "toyota:bz3:2023:bz3",
+      "markets": [
+        "CN"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2023
+      },
+      "body": {
+        "style": "sedan",
+        "doors": 4,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4725.0,
+        "width_mm": 1835.0,
+        "height_mm": 1475.0,
+        "wheelbase_mm": 2880.0
+      },
+      "weights": {
+        "curb_weight_kg": 1710.0
+      },
+      "capacity": {
+        "cargo_l": 450.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 7.5,
+        "top_speed_kmh": 160.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "volvo",
+        "name": "Volvo"
+      },
+      "model": {
+        "slug": "ec40",
+        "name": "EC40"
+      },
+      "year": 2023,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "suv",
+      "powertrain": {
+        "drivetrain": "fwd",
+        "system_power_kw": 175.0,
+        "system_torque_nm": 330.0,
+        "motors": [
+          {
+            "position": "front",
+            "type": "pmsm",
+            "power_kw": 175.0,
+            "torque_nm": 330.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "nmc",
+        "pack_capacity_kwh_gross": 78.0,
+        "pack_capacity_kwh_net": 69.0,
+        "thermal_management": "liquid"
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "left",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3
+        },
+        "dc": {
+          "max_power_kw": 150.0,
+          "architecture_voltage_class": "400v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "wltp",
+            "range_km": 420.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Volvo EC40 (C40 Recharge) Official Specifications 2023",
+          "url": "https://www.volvocars.com/intl/v/cars/c40-recharge",
+          "accessed_at": "2025-01-15T00:00:00Z"
+        }
+      ],
+      "unique_code": "volvo:ec40:2023:ec40",
+      "markets": [
+        "US",
+        "BR",
+        "DE",
+        "GB",
+        "FR",
+        "PT",
+        "IT",
+        "CN",
+        "JP"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2021
+      },
+      "body": {
+        "style": "coupe",
+        "doors": 5,
+        "seats": 5
+      },
+      "dimensions": {
+        "length_mm": 4440.0,
+        "width_mm": 1863.0,
+        "height_mm": 1591.0,
+        "wheelbase_mm": 2702.0
+      },
+      "weights": {
+        "curb_weight_kg": 2100.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 7.4,
+        "top_speed_kmh": 160.0
+      }
+    },
+    {
+      "$schema": "../../../../schema.json",
+      "schema_version": "1.0.0",
+      "make": {
+        "slug": "audi",
+        "name": "Audi"
+      },
+      "model": {
+        "slug": "a6_e_tron",
+        "name": "A6 e-tron"
+      },
+      "year": 2024,
+      "trim": {
+        "slug": "base",
+        "name": "Base"
+      },
+      "vehicle_type": "passenger_car",
+      "powertrain": {
+        "drivetrain": "rwd",
+        "system_power_kw": 350.0,
+        "system_torque_nm": 550.0,
+        "motors": [
+          {
+            "position": "rear",
+            "type": "pmsm",
+            "power_kw": 350.0,
+            "torque_nm": 550.0
+          }
+        ]
+      },
+      "battery": {
+        "chemistry": "li-ion",
+        "pack_capacity_kwh_gross": 100.0,
+        "pack_capacity_kwh_net": 94.9,
+        "thermal_management": "liquid",
+        "heat_pump": true
+      },
+      "charge_ports": [
+        {
+          "kind": "combo",
+          "connector": "ccs2",
+          "location": {
+            "side": "right",
+            "position": "rear"
+          }
+        }
+      ],
+      "charging": {
+        "ac": {
+          "max_power_kw": 11.0,
+          "phases": 3
+        },
+        "dc": {
+          "max_power_kw": 270.0,
+          "architecture_voltage_class": "800v"
+        }
+      },
+      "range": {
+        "rated": [
+          {
+            "cycle": "wltp",
+            "range_km": 700.0
+          }
+        ]
+      },
+      "sources": [
+        {
+          "type": "oem",
+          "title": "Audi A6 e-tron Sportback 2024 Official Specifications",
+          "url": "https://www.audi.com",
+          "accessed_at": "2025-01-15T00:00:00Z"
+        }
+      ],
+      "unique_code": "audi:a6_e_tron:2024:a6_e_tron",
+      "variant": {
+        "slug": "sportback",
+        "name": "Sportback",
+        "kind": "body_style"
+      },
+      "markets": [
+        "US",
+        "BR",
+        "DE",
+        "GB",
+        "FR",
+        "PT",
+        "IT",
+        "CN",
+        "JP"
+      ],
+      "availability": {
+        "status": "production",
+        "start_year": 2024
+      },
+      "body": {
+        "style": "sedan",
+        "doors": 4,
+        "seats": 5,
+        "platform": "PPE",
+        "drag_coefficient_cd": 0.22
+      },
+      "dimensions": {
+        "length_mm": 4960.0,
+        "width_mm": 1960.0,
+        "height_mm": 1440.0,
+        "wheelbase_mm": 2960.0
+      },
+      "weights": {
+        "curb_weight_kg": 2200.0
+      },
+      "performance": {
+        "acceleration_0_100_kmh_s": 4.5,
+        "top_speed_kmh": 209.0
+      }
+    }
+  ]
+}

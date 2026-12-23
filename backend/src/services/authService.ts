@@ -5,6 +5,7 @@ import mongoose from "mongoose";
 import { connectToDatabase } from "../lib/db.js";
 import { logger } from "../lib/logger.js";
 import { User } from "../models/User.js";
+import { isDatabaseUnavailableError } from "../lib/httpErrors.js";
 import type {
   RegisterRequest,
   LoginRequest,
@@ -177,7 +178,8 @@ export async function refresh(data: RefreshRequest) {
 
     const accessToken = signAccessToken({ sub: user.id, role: user.role });
     return { accessToken, expiresIn: ACCESS_TOKEN_TTL };
-  } catch {
+  } catch (error) {
+    if (isDatabaseUnavailableError(error)) throw error;
     throw new Error("Invalid refresh token");
   }
 }

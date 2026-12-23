@@ -203,11 +203,17 @@ export async function getSessionOperation(key:string) {
 export type SessionStartOptions = {
   station: {id:string;name:string;address:string;listingStatus?:string;powerOutput?:number;pricePerKWh?:number};
   vehicle: {id:string;make:string;model:string;year:number};
-  connectors:Array<{id:string;type:string;compatibility:"compatible"|"incompatible"|"unknown"}>;
+  connectors:Array<{id:string;type:string;source?:"station-listed"|"user-reported";recordOnly?:boolean;compatibility:"compatible"|"incompatible"|"unknown"}>;
+  connectorOptional?: boolean;
 };
-export async function getSessionStartOptions(stationId:string) {
-  const {data}=await api.get<SessionStartOptions>(`/charging/stations/${encodeURIComponent(stationId)}/session-options`);
+export async function getSessionStartOptions(stationId:string, vehicleId?: string) {
+  const {data}=await api.get<SessionStartOptions>(`/charging/stations/${encodeURIComponent(stationId)}/session-options`, { params: { vehicleId } });
   return data;
+}
+
+export async function saveReportedSessionValues(sessionId: string, values: { reportedEnergyKWh: number | null; reportedCost: number | null; reportedCurrency?: string }) {
+  const { data } = await api.put<SessionMutationApiResponse>(`/charging/sessions/${encodeURIComponent(sessionId)}/reported-values`, values);
+  return getSessionFromMutationResponse(data);
 }
 
 /**

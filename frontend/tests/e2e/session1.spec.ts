@@ -76,11 +76,12 @@ for(const [size,width,height] of [["desktop",1536,1024],["tablet",768,1024],["mo
    await page.getByRole("button",{name:"Expand station sheet"}).press("Home");await shot(page,"mobile-home-expanded");
   }
   await page.getByRole("button",{name:/QA demo station/}).click();
-  await expect(page.getByRole("button",{name:"Live directions unavailable"})).toBeDisabled();await shot(page,size+"-station");
+  await expect(page.getByRole("button",{name:"Get directions",exact:true})).toBeDisabled();await shot(page,size+"-station");
   await page.getByRole("button",{name:"Back",exact:true}).click();await page.getByRole("button",{name:"Filters",exact:true}).click();
   await expect(page.getByLabel("Connector type",{exact:true})).toBeVisible();
   await page.getByRole("button",{name:"Clear",exact:true}).click();
-  await page.getByRole("button",{name:/QA route fixture/}).click();await page.getByRole("button",{name:"Preview route",exact:true}).click();
+  await page.getByRole("button",{name:/QA route fixture/}).click();await page.getByRole("button",{name:"Get directions",exact:true}).click();
+  await expect(page).toHaveURL(/dashboard\/navigation\?station=/);
   await shot(page,size+"-route-recovery");
   await page.getByRole("button",{name:"Close route preview"}).click();await page.getByRole("button",{name:"Start session",exact:true}).click();
   await expect(page.getByRole("heading",{name:"Start your session",exact:true})).toBeVisible();await expect(page.locator(".session-context")).toContainText("QA route fixture");
@@ -158,7 +159,8 @@ test("navigation progression, minimization, restoration and arrival handoff",asy
  await page.route("**/directions/v5/**",r=>{routeRequests++;return r.fulfill({json:{code:"Ok",routes:[{distance:4000,duration:600,geometry:{type:"LineString",coordinates:[[3.37,6.52],[3.38,6.52],[3.39,6.54]]},legs:[{steps:[{distance:1000,name:"Fixture Road",maneuver:{instruction:"Continue on Fixture Road",location:[3.37,6.52]}},{distance:3000,name:"Fixture Avenue",maneuver:{instruction:"Turn right onto Fixture Avenue",location:[3.38,6.52]}}]}]}],waypoints:[{location:[3.37,6.52]},{location:[3.39,6.54]}]}})});
  await page.goto("/dashboard/home",{waitUntil:"domcontentloaded"});
  await page.getByRole("button",{name:/QA route fixture/}).click();
- await page.getByRole("button",{name:"Preview route",exact:true}).click();
+ await page.getByRole("button",{name:"Get directions",exact:true}).click();
+ await expect(page).toHaveURL(/dashboard\/navigation\?station=/);
  await expect(page.getByRole("button",{name:"Start navigation",exact:true})).toBeVisible();
  await page.getByRole("button",{name:"Start navigation",exact:true}).click();
  await expect(page.getByRole("main",{name:"In-app navigation"})).toBeVisible();
@@ -253,7 +255,8 @@ test("search, staged filters, unknown compatibility and station recovery",async(
  await expect(rows).toHaveCount(3);
  await search.fill("missing coordinate");await search.press("Enter");
  await expect(rows).toHaveCount(1);await expect(rows.first()).toContainText("QA missing coordinate");
- await expect(page.locator(".caption").filter({hasText:"station locations unavailable"})).toBeVisible();
+ await expect(rows.first()).toContainText("Connectors unavailable");
+ await expect(rows.first()).not.toContainText(/\b\d+(?:\.\d+)? km\b/);
  await search.fill("");await search.press("Enter");await expect(rows).toHaveCount(3);
  await page.getByRole("button",{name:"Filters",exact:true}).click();
  await expect(page.getByRole("checkbox",{name:"Compatible with my vehicle"})).toBeDisabled();
@@ -278,11 +281,11 @@ test("search, staged filters, unknown compatibility and station recovery",async(
  await page.getByRole("button",{name:"Apply filters",exact:true}).click();
  await expect(rows).toHaveCount(1);await expect(rows.first()).toContainText("QA route fixture");
  await expect(page.getByRole("alert").filter({hasText:"Allow location access"})).toHaveCount(0);
- await page.route("**/api/ai/charging-stations/company",r=>r.fulfill({status:503,json:{error:"Fixture outage"}}));
+ await page.route("**/api/ai/charging-stations/company*",r=>r.fulfill({status:503,json:{error:"Fixture outage"}}));
  await page.reload({waitUntil:"domcontentloaded"});
  await expect(page.getByRole("alert").filter({hasText:"Station listings could not be loaded"})).toBeVisible();
  await shot(page,"desktop-station-error");
- await page.route("**/api/ai/charging-stations/company",r=>r.fulfill({json:{stations,count:3}}));
+ await page.route("**/api/ai/charging-stations/company*",r=>r.fulfill({json:{stations,count:3}}));
  await page.getByRole("button",{name:"Retry",exact:true}).click();await expect(rows).toHaveCount(3);
 });
 

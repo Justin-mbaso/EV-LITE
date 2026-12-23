@@ -1,7 +1,10 @@
 {
   "name": "evliter-server",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "dist/index.js",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "node scripts/start-local-dev.mjs",
     "dev:watch": "tsx watch src/index.ts",
@@ -9,7 +12,7 @@
     "start": "node scripts/start-production.mjs",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/services/vehicleCatalog/openEvDataProvider.test.ts src/services/vehicleCatalog/afdcTesla2023Provider.test.ts src/services/advisor/advisorService.test.ts src/services/advisor/trustedContextService.test.ts src/services/advisor/evAdvisorTools.test.ts src/services/advisor/openAIAdvisorProvider.test.ts",
+    "test": "tsx --test src/services/vehicleCatalog/openEvDataProvider.test.ts src/services/vehicleCatalog/afdcTesla2023Provider.test.ts src/services/advisor/advisorService.test.ts src/services/advisor/trustedContextService.test.ts src/services/advisor/evAdvisorTools.test.ts src/services/advisor/openAIAdvisorProvider.test.ts src/services/readiness.test.ts src/services/chargingStationService.test.ts src/services/chargingIntegrity.test.ts src/services/vehicleImages/vehicleImages.test.ts src/services/vehicleImages/storage.test.ts src/services/vehicleImages/openverse.test.ts src/services/authService.test.ts src/lib/runtime.test.ts src/lib/httpErrors.test.ts src/lib/db.test.ts src/serverless.test.ts src/services/recognitionSecurity.test.ts src/lib/openaiClient.test.ts",
     "test:advisor:integration": "tsx --test src/services/advisor/advisorMongo.integration.test.ts",
     "test:sessions": "tsx --test src/services/chargingIntegrity.test.ts",
     "test:sessions:integration": "tsx --test src/services/chargingSessionMongo.integration.test.ts"
@@ -29,6 +32,7 @@
     "mongoose": "^8.19.2",
     "nanoid": "^5.0.7",
     "openai": "^6.7.0",
+    "sharp": "0.35.6",
     "zod": "^4.1.12"
   },
   "devDependencies": {

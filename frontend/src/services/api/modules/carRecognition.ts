@@ -1,7 +1,7 @@
 import api from "@/services/apiClient";
 
-// Recognition also awaits best-effort provider imagery. The shared 30-second
-// limit can expire after identification succeeds but before this response arrives.
+// Identification can involve an external provider. Licensed image resolution is
+// separate and never delays identification while a photograph is downloaded.
 const recognitionTimeoutMs = 120_000;
 
 // Types
@@ -13,9 +13,11 @@ export type RecognizeCarByModelPayload = {
   make: string;
   model: string;
   year: number;
+  trim?: string;
 };
 
 export type CarRecognitionResponse = {
+  identificationSource?: "catalogue" | "nhtsa-vpic" | "ai";
   vin?: string;
   make: string;
   model: string;

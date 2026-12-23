@@ -1,9 +1,11 @@
+import { normalizeVehicleMake, normalizeVehicleModel } from "./vehicleCatalog/identityOptions.js";
 import mongoose from "mongoose";
 import { connectToDatabase } from "../lib/db.js";
 import { VehicleSpecification, type VehicleSpecificationDocument } from "../models/VehicleSpecification.js";
 import type { VehicleSpecificationLookup } from "../schemas/vehicleSpecifications.js";
 import {
   openEvDataProvider,
+  OPEN_EV_DATASET_VERSION,
 } from "./vehicleCatalog/openEvDataProvider.js";
 import { afdcTesla2023Provider } from "./vehicleCatalog/afdcTesla2023Provider.js";
 import type {
@@ -12,6 +14,7 @@ import type {
 } from "./vehicleCatalog/provider.js";
 
 const CATALOG_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+const lookupCoverage = new Map<string, number>();
 const vehicleSpecificationProviders: VehicleSpecificationProvider[] = [
   openEvDataProvider,
   afdcTesla2023Provider,
@@ -84,8 +87,8 @@ function toDto(
 
 function databaseFilter(query: VehicleSpecificationLookup) {
   return {
-    "identity.makeNormalized": query.make.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, ""),
-    "identity.modelNormalized": query.model.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, ""),
+    "identity.makeNormalized": normalizeVehicleMake(query.make),
+    "identity.modelNormalized": normalizeVehicleModel(query.make, query.model),
     "identity.year": query.year,
   };
 }
@@ -123,7 +126,9 @@ export async function searchVehicleSpecifications(
   const filter = databaseFilter(query);
   const cached = await VehicleSpecification.find(filter).sort({ canonicalKey: 1 });
   const matchingCache = cached.filter((entry) => matchesRequestedDetails(entry, query));
-  if (matchingCache.length > 0 && matchingCache.every(isFresh)) {
+  const lookupKey = JSON.stringify(query);
+  const currentDatasetCached = matchingCache.some(entry => entry.provider === "open-ev-data" && entry.providerVersion === OPEN_EV_DATASET_VERSION);
+  if (matchingCache.length > 0 && matchingCache.every(isFresh) && (currentDatasetCached || Date.now() - (lookupCoverage.get(lookupKey) ?? 0) < 3600000)) {
     return {
       status: matchingCache.length === 1 ? "single-candidate" : "ambiguous",
       candidates: matchingCache.map((entry) => toDto(entry, query)),
@@ -143,6 +148,10 @@ export async function searchVehicleSpecifications(
       throw new Error("All vehicle specification providers are unavailable");
     }
     await persistProviderRecords(records);
+    if (providerFailures === 0) {
+      if (lookupCoverage.size >= 500) lookupCoverage.delete(lookupCoverage.keys().next().value!);
+      lookupCoverage.set(lookupKey, Date.now());
+    }
   } catch {
     if (matchingCache.length === 0) {
       throw new VehicleCatalogueError(
@@ -201,8 +210,8 @@ export async function validateCatalogueVariantForVehicle(
   if (!entry) return false;
   const normalize = (value: string) => value.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]+/g, "");
   if (
-    normalize(entry.identity.make) !== normalize(identity.make) ||
-    normalize(entry.identity.model) !== normalize(identity.model) ||
+    normalizeVehicleMake(entry.identity.make) !== normalizeVehicleMake(identity.make) ||
+    normalizeVehicleModel(entry.identity.make, entry.identity.model) !== normalizeVehicleModel(identity.make, identity.model) ||
     entry.identity.year !== identity.year
   ) return false;
   const catalogTrim = entry.identity.trim ?? entry.identity.variant;

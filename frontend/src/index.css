@@ -4,6 +4,7 @@
 @import "./styles/session2.css";
 @import "./styles/session3.css";
 @import "./styles/session4.css";
+@import "./styles/branding.css";
 
 @theme {
   --color-ev-green: #007842;

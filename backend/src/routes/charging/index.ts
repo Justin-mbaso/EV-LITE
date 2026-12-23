@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { reportedSessionValuesSchema } from "../../schemas/chargingSession.js";
+import { saveReportedSessionValues } from "../../services/chargingSessionService.js";
 import { requireAuth } from "../../middleware/auth.js";
 import {
   startChargingSession,
@@ -166,6 +168,13 @@ chargingRouter.put("/sessions/active/update", async (req: any, res) => {
 chargingRouter.get("/sessions/:sessionId",async(req:any,res)=>{
   try{return res.json({session:await getSessionById(req.user.id,req.params.sessionId)})}
   catch(error){return res.status(error instanceof ChargingSessionError?error.statusCode:503).json({error:error instanceof ChargingSessionError?error.message:"Could not retrieve this session"})}
+});
+
+chargingRouter.put("/sessions/:sessionId/reported-values", async (req: any, res) => {
+  const parsed = reportedSessionValuesSchema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid user-reported readings", details: parsed.error.flatten() });
+  try { return res.json(await saveReportedSessionValues(req.user.id, req.params.sessionId, parsed.data)); }
+  catch (error) { return res.status(error instanceof ChargingSessionError ? error.statusCode : 503).json({ error: error instanceof ChargingSessionError ? error.message : "Could not save your readings. Check the record before retrying." }); }
 });
 
 /**

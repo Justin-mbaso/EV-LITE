@@ -3,12 +3,13 @@ import { z } from "zod";
 export const carSpecSchema = z.object({
   make: z.string().min(1),
   model: z.string().min(1),
+  trim: z.string().trim().max(120).transform(value => value || undefined).optional(),
   year: z
     .union([z.string(), z.number()])
     .transform((v) => Number(v))
     .refine(
       (n) =>
-        Number.isFinite(n) && n >= 1900 && n <= new Date().getFullYear() + 1,
+        Number.isInteger(n) && n >= 1900 && n <= new Date().getFullYear() + 1,
       "Invalid year"
     ),
 });
@@ -20,6 +21,7 @@ export const vinSchema = z
   .refine((v) => /^[A-HJ-NPR-Z0-9]{11,17}$/.test(v), "Invalid VIN format");
 
 export const carRecognitionResultSchema = z.object({
+  identificationSource: z.enum(["catalogue", "nhtsa-vpic", "ai"]).optional(),
   vin: z.string().optional(),
   make: z.string(),
   model: z.string(),

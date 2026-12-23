@@ -1,4 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
+import { getVehicleIdentityOptions, type VehicleIdentityQuery } from "@/services/api/modules/vehicleSpecifications";
+
+export function useVehicleIdentityOptions(query: VehicleIdentityQuery) {
+  return useQuery({ queryKey: ["vehicle-identity-options", query], queryFn: ({ signal }) => getVehicleIdentityOptions(query, signal), placeholderData: previous => previous, staleTime: 60 * 60 * 1000, retry: false });
+}
 import {
   getVehicleSpecification,
   lookupVehicleSpecifications,

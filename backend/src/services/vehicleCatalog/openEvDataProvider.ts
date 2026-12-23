@@ -1,4 +1,6 @@
+import { normalizeVehicleMake, normalizeVehicleModel } from "./identityOptions.js";
 import { createHash } from "node:crypto";
+import { logger } from "../../lib/logger.js";
 import type { VehicleSpecificationLookup } from "../../schemas/vehicleSpecifications.js";
 import type {
   CatalogConnector,
@@ -10,8 +12,9 @@ import type {
 } from "./provider.js";
 
 export const OPEN_EV_DATA_PROVIDER = "open-ev-data";
+export const OPEN_EV_DATASET_VERSION = "v1.24.0";
 export const OPEN_EV_DATASET_URL =
-  "https://github.com/open-ev-data/open-ev-data-dataset/releases/latest/download/open-ev-data.json";
+  `https://github.com/open-ev-data/open-ev-data-dataset/releases/download/${OPEN_EV_DATASET_VERSION}/open-ev-data-${OPEN_EV_DATASET_VERSION}.json`;
 export const OPEN_EV_DATASET_LICENSE = "CDLA-Permissive-2.0";
 
 export interface CatalogSource {
@@ -213,7 +216,7 @@ export function normaliseOpenEvVehicle(
       : {}),
     ...(text(battery.configuration) ? { batteryConfiguration: text(battery.configuration) } : {}),
     markets,
-    makeNormalized: normaliseKey(make),
+    makeNormalized: normalizeVehicleMake(make),
     modelNormalized: normaliseKey(model),
   };
   const canonicalKey = buildCanonicalKey(identity);
@@ -265,8 +268,8 @@ export function parseOpenEvDataset(
 
 function matchesQuery(record: OpenEvCatalogRecord, query: VehicleSpecificationLookup): boolean {
   if (
-    record.identity.makeNormalized !== normaliseKey(query.make) ||
-    record.identity.modelNormalized !== normaliseKey(query.model) ||
+    normalizeVehicleMake(record.identity.make) !== normalizeVehicleMake(query.make) ||
+    normalizeVehicleModel(record.identity.make, record.identity.model) !== normalizeVehicleModel(query.make, query.model) ||
     record.identity.year !== query.year
   ) return false;
   if (query.trim && normaliseKey(record.identity.trim ?? record.identity.variant ?? "") !== normaliseKey(query.trim)) return false;
@@ -291,10 +294,11 @@ const MAX_DATASET_BYTES = 5 * 1024 * 1024;
 export async function fetchOpenEvRecords(fetchImpl: typeof fetch = fetch): Promise<ReturnType<typeof parseOpenEvDataset>> {
   if (datasetCache && datasetCache.expiresAt > Date.now()) return datasetCache.value;
   if (datasetRequest) return datasetRequest;
+  const startedAt = Date.now();
   datasetRequest = (async () => {
     const response = await fetchImpl(OPEN_EV_DATASET_URL, {
       headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(25_000),
     });
     if (!response.ok) throw new Error("OpenEV Data could not be retrieved");
     const contentLength = Number(response.headers.get("content-length"));
@@ -305,12 +309,21 @@ export async function fetchOpenEvRecords(fetchImpl: typeof fetch = fetch): Promi
     if (Buffer.byteLength(body, "utf8") > MAX_DATASET_BYTES) {
       throw new Error("OpenEV Data response exceeded the size limit");
     }
-    const parsed = parseOpenEvDataset(JSON.parse(body));
+    const raw = JSON.parse(body);
+    const parsed = parseOpenEvDataset({ ...raw, version: raw.version ?? OPEN_EV_DATASET_VERSION });
     datasetCache = { expiresAt: Date.now() + DATASET_CACHE_MS, value: parsed };
     return parsed;
   })();
   try {
     return await datasetRequest;
+  } catch (error) {
+    const detail = error && typeof error === "object" ? error as { name?: unknown; cause?: { code?: unknown } } : {};
+    logger.warn("[vehicle.catalogue] download failed", {
+      provider: OPEN_EV_DATA_PROVIDER, elapsedMs: Date.now() - startedAt,
+      errorName: typeof detail.name === "string" && /^[A-Za-z]+$/.test(detail.name) ? detail.name : "UnknownError",
+      errorCode: typeof detail.cause?.code === "string" && /^[A-Z0-9_]+$/.test(detail.cause.code) ? detail.cause.code : undefined,
+    });
+    throw error;
   } finally {
     datasetRequest = undefined;
   }

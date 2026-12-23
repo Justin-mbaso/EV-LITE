@@ -1,0 +1,17 @@
+{
+  "name": "ev-lite-development",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" },
+  "scripts": {
+    "images:enrich": "node scripts/enrich-vehicle-images.mjs",
+    "images:audit": "node scripts/enrich-vehicle-images.mjs --audit",
+    "images:worker": "node scripts/enrich-vehicle-images.mjs --pending-only",
+    "images:migrate": "node scripts/enrich-vehicle-images.mjs --migrate-assets --storage mongo",
+    "images:sync-static": "node scripts/sync-static-image-manifest.mjs",
+    "stations:audit": "node scripts/audit-stations.mjs",
+    "dev": "node scripts/start-development.mjs",
+    "dev:check": "node scripts/start-development.mjs --check",
+    "test:dev": "node --test scripts/start-development.test.mjs"
+  }
+}

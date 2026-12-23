@@ -18,13 +18,36 @@ export type ConnectorType =
   | "Tesla Supercharger"
   | "Type 2"
   | "Type 1"
-  | "GB/T";
+  | "GB/T"
+  | "GB/T AC"
+  | "GB/T DC"
+  | "CCS1"
+  | "CCS2"
+  | "NACS";
+
+export type StationVerification = {
+  operator: string; status: "operator-listed" | "independently-reported" | "field-verified" | "under-review";
+  reviewedAt: string; access: "reported-public" | "restricted" | "unknown"; entranceVerified: boolean;
+  sources: Array<{ title: string; url: string }>;
+};
 
 // Charging Station Types
 export interface ChargingStation {
   id: string;
   name: string;
   listingStatus?: "verified" | "unverified" | "demonstration";
+  navigationEligible?: boolean;
+  aliases?: string[];
+  manualSessionEligible?: boolean;
+  googlePlaceId?: string;
+  externalDirectionsUrl?: string;
+  researchTier?: "map_matched_charger" | "operator_plus_code" | "matched_host" | "published_address";
+  locationEvidence?: { source: string; sourceUrl: string; precision: "charger" | "site" | "host" | "unresolved"; plusCode?: string };
+  geocodingAddress?: { addressLine1: string; place: string; region: string; country: "NG"; destinationContext: "site" | "host" };
+  hardware?: Array<{ kind: "AC" | "DC"; ratedPowerKw: number; chargerUnits?: number; connectorTypes: string[]; unclassifiedConnectors: string[]; publishedPriceNgnPerKWh?: number; sourceUrl: string; checkedOn: string }>;
+  // Interaction-only destination. Never serialized into a session or stored draft.
+  temporaryDestination?: { precision: "address" | "street"; source: "mapbox-temporary" };
+  verification?: StationVerification;
   address: string;
   latitude: number;
   longitude: number;
@@ -97,6 +120,11 @@ export interface RecommendationFactor {
 
 // User Dashboard Types
 export interface ChargingSession {
+  connectorEvidence?: "station-listed" | "user-reported";
+  reportedEnergyKWh?: number | null;
+  reportedCost?: number | null;
+  reportedCurrency?: string | null;
+  reportedAt?: string;
   vehicleId?: string;
   vehicle?: { make: string; model: string; year: number; trim?: string };
   connectorType?: string;
@@ -138,6 +166,7 @@ export interface ChargingSession {
 }
 
 export interface UserStats {
+  reportedValues?: { energyKWh: number | null; expenditure: number | null; currency: string | null; energySessions: number; costSessions: number };
   totalDurationMinutes?: number | null;
   currency?: string | null;
   currencies?: string[];
@@ -214,6 +243,7 @@ export interface PaginatedResponse<T> {
 
 // Search and Filter Types
 export interface StationSearchFilters {
+  scope?: "real" | "demo";
   connectorType?: string[];
   minPower?: number;
   maxDistance?: number;

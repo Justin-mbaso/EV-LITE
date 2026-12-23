@@ -1,12 +1,13 @@
 import { expect, type Page } from "./browser";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
+import type { VehicleProfile } from "../../src/services/api/modules/vehicles";
 
-export const primary={id:"507f1f77bcf86cd799439011",make:"Tesla",model:"Model 3",year:2023,batteryCapacityKWh:82,supportedConnectorTypes:["Type2","CCS"],confirmationStatus:"user-confirmed",confirmedAt:"2026-12-20T10:00:00Z",createdAt:"2026-12-20T10:00:00Z",updatedAt:"2026-12-20T10:00:00Z"};
-export const secondary={...primary,id:"507f1f77bcf86cd799439012",make:"Nissan",model:"Leaf",supportedConnectorTypes:["CHAdeMO"]};
+export const primary:VehicleProfile={id:"507f1f77bcf86cd799439011",make:"Tesla",model:"Model 3",year:2023,batteryCapacityKWh:82,supportedConnectorTypes:["Type2","CCS"],confirmationStatus:"user-confirmed",confirmedAt:"2026-12-20T10:00:00Z",createdAt:"2026-12-20T10:00:00Z",updatedAt:"2026-12-20T10:00:00Z"};
+export const secondary:VehicleProfile={...primary,id:"507f1f77bcf86cd799439012",make:"Nissan",model:"Leaf",supportedConnectorTypes:["CHAdeMO"]};
 export const stations=[{id:"qa-demo",name:"QA Demo Charging",address:"Synthetic listing · Lagos",location:{lat:6.5,lng:3.4},connectorTypes:["Type2"],powerOutput:22,listingStatus:"demonstration",isCompanyStation:true},{id:"qa-road",name:"QA Road Stop",address:"Synthetic location for routing tests",location:{lat:6.52,lng:3.42},connectorTypes:["CHAdeMO"],powerOutput:50,listingStatus:"unverified",isCompanyStation:false}];
 export const qaToken=(userId="session3-qa")=>"test."+Buffer.from(JSON.stringify({sub:userId,role:"user",exp:Math.floor(Date.now()/1000)+3600})).toString("base64url")+".fixture";
-export async function installFixture(page:Page,vehicle:typeof primary|null=primary){
+export async function installFixture(page:Page,vehicle:VehicleProfile|null=primary){
  const state={selected:vehicle,vehicles:vehicle?[vehicle,secondary]:[],profileFailure:false,selectionFailure:false,recognitionFailure:false,recognitions:[] as object[],selections:[] as object[],creates:[] as {key:string;body:Record<string,unknown>}[],active:null as Record<string,unknown>|null};
  await page.addInitScript(value=>{if(!sessionStorage.getItem("qa-fixture-seeded")){localStorage.setItem("gp_access_token",value);sessionStorage.setItem("qa-fixture-seeded","1")}},qaToken());
  await page.route(/^https?:\/\/[^/]+\/api\//,async route=>{
@@ -32,7 +33,7 @@ export async function installFixture(page:Page,vehicle:typeof primary|null=prima
   }else if(p.includes("car-recognition"))body={recognitions:state.recognitions,total:state.recognitions.length};
   else if(p.endsWith("/charging-stations/company")||p.includes("/charging-stations/search"))body={stations,count:stations.length,totalCount:stations.length};
   else if(p.endsWith("/sessions/active"))body={session:state.active};
-  else if(p.endsWith("/session-options")){const station=stations.find(s=>p.includes(s.id))??stations[0];body={station,vehicle:state.selected,connectors:station.connectorTypes.map((type,i)=>({id:station.id+"-c"+(i+1),type,compatibility:state.selected?.supportedConnectorTypes.includes(type)?"compatible":"incompatible"}))};}
+  else if(p.endsWith("/session-options")){const station=stations.find(s=>p.includes(s.id))??stations[0];body={station,vehicle:state.selected,connectors:station.connectorTypes.map((type,i)=>({id:station.id+"-c"+(i+1),type,compatibility:state.selected?.supportedConnectorTypes?.some(value=>value===type)?"compatible":"incompatible"}))};}
   else if(p.endsWith("/charging/stats"))body={totalSessions:0,totalDurationMinutes:0,totalEnergyUsed:null,totalSpent:null,currency:"NGN",averageSessionDuration:null,monthlyUsage:[]};
   else if(p.endsWith("/charging/sessions"))body={sessions:[],hasMore:false};
   return route.fulfill({json:body});

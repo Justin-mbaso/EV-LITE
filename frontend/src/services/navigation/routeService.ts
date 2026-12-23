@@ -133,13 +133,13 @@ export async function computeMapboxRouteWithClient(
     const coordinates = route.geometry?.type === "LineString" && Array.isArray(route.geometry.coordinates)
       ? route.geometry.coordinates
       : [];
-    const path = coordinates.flatMap((coordinate) => {
-      const point = mapboxPoint(coordinate);
-      return point ? [point] : [];
-    });
+    const points = coordinates.map(mapboxPoint);
+    // Dropping an invalid interior point would draw an invented straight segment.
+    if (points.some(point => !point)) return undefined;
+    const path = points.filter((point): point is LocationData => Boolean(point));
     const steps: NavigationRouteStep[] = (route.legs ?? []).flatMap((leg) =>
       (leg.steps ?? []).flatMap((step) => {
-        if (!step.maneuver?.instruction || !Number.isFinite(step.distance)) return [];
+        if (!step.maneuver?.instruction || !Number.isFinite(step.distance) || (step.distance as number) < 0) return [];
         return [{
           instruction: step.maneuver.instruction,
           distanceMeters: step.distance as number,
@@ -147,7 +147,7 @@ export async function computeMapboxRouteWithClient(
         }];
       })
     );
-    return Number.isFinite(route.distance) && Number.isFinite(route.duration) && path.length > 1
+    return Number.isFinite(route.distance) && (route.distance as number) >= 0 && Number.isFinite(route.duration) && (route.duration as number) >= 0 && path.length > 1 && steps.length > 0
       ? { route, path, steps }
       : undefined;
   };

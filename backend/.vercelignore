@@ -1,0 +1,8 @@
+.env
+.env.*
+.local/
+generated-vehicle-images/
+node_modules/
+coverage/
+*.log
+*.tsbuildinfo

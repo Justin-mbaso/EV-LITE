@@ -1,0 +1,3 @@
+/* Electric Road artwork keeps its supplied proportions and colours. */
+.brand-logo{display:block;flex:none;width:152px;max-width:100%;height:auto}
+.brand-logo-mark{width:40px}

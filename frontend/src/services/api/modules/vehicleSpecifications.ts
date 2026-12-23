@@ -1,5 +1,13 @@
 import api from "@/services/apiClient";
 
+export type VehicleIdentityQuery = { make?: string; model?: string; year?: number };
+export type VehicleIdentityOptions = { makes: string[]; models: string[]; years: number[]; trims: string[]; provider: string; version?: string };
+export async function getVehicleIdentityOptions(query: VehicleIdentityQuery, signal?: AbortSignal): Promise<VehicleIdentityOptions> {
+  const { data } = await api.get<VehicleIdentityOptions>("/vehicle-specifications/options", { params: query, timeout: 35000, signal });
+  if (![data?.makes, data?.models, data?.years, data?.trims].every(Array.isArray)) throw new Error("Vehicle suggestions were invalid");
+  return data;
+}
+
 export type VehicleSpecificationLookup = {
   make: string;
   model: string;
@@ -67,7 +75,7 @@ export async function lookupVehicleSpecifications(
 ): Promise<VehicleSpecificationLookupResponse> {
   const { data } = await api.get<VehicleSpecificationLookupResponse>(
     "/vehicle-specifications/lookup",
-    { params: query }
+    { params: query, timeout: 35000 }
   );
   if (!data || !Array.isArray(data.candidates)) {
     throw new Error("Vehicle specification lookup response was invalid");

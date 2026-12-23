@@ -1,11 +1,10 @@
 import { createOpenAIClient } from "../lib/openaiClient.js";
-import { nanoid } from "nanoid";
 import { z } from "zod";
-import fs from "fs";
-import path from "path";
 import { connectToDatabase } from "../lib/db.js";
-import { GENERATED_VEHICLE_IMAGES_DIRECTORY } from "../lib/generatedVehicleImages.js";
 import { CarRecognition } from "../models/CarRecognition.js";
+import { fetchOpenEvRecords, findOpenEvCandidates } from "./vehicleCatalog/openEvDataProvider.js";
+import { catalogueRecognition, decodeVpicVIN } from "./vehicleCatalog/recognition.js";
+import { afdcTesla2023Provider } from "./vehicleCatalog/afdcTesla2023Provider.js";
 import {
   carRecognitionResultSchema,
   vinSchema,
@@ -46,6 +45,7 @@ function buildJsonSchemaInstruction() {
 
 function normalizeResult(data: any) {
   return {
+    identificationSource: "ai",
     vin: data.vin ?? undefined,
     make: data.make,
     model: data.model,
@@ -81,134 +81,17 @@ async function parseJsonResponse(text: string): Promise<CarRecognitionResult> {
   return parsed;
 }
 
-type ImageGenerationFailureStage =
-  | "API request"
-  | "response decoding"
-  | "directory creation"
-  | "file writing";
-
-function sanitizeImageErrorDetail(value: unknown): string | undefined {
-  if (typeof value !== "string") {
-    return undefined;
-  }
-
-  return value
-    .replace(/\bBearer\s+[^\s,;]+/gi, "Bearer [REDACTED]")
-    .replace(
-      /\b(authorization|x-api-key|api[-_ ]?key)\b["']?\s*[:=]\s*["']?(?:bearer\s+)?[^\s,"';}]+/gi,
-      "$1=[REDACTED]"
-    )
-    .replace(/\b(?:sk|rk|sess)-[A-Za-z0-9_-]{8,}\b/gi, "[REDACTED]")
-    .replace(
-      /data:[^;,\s]+;base64,[A-Za-z0-9+/_=-]+/gi,
-      "[REDACTED_IMAGE_DATA]"
-    )
-    .replace(
-      /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}(?:\.[A-Za-z0-9_-]{10,})?\b/g,
-      "[REDACTED_TOKEN]"
-    )
-    .replace(/[A-Za-z0-9+/_-]{128,}={0,2}/g, "[REDACTED_DATA]")
-    .replace(/\b[A-Za-z]:\\[^\s"'`]+/g, "[REDACTED_PATH]")
-    .replace(/\/(?:Users|home)\/[^\s"'`]+/g, "[REDACTED_PATH]")
-    .replace(/[\r\n\t]+/g, " ")
-    .slice(0, 500);
-}
-
-/**
- * Generate a representative image of the car using the OpenAI Images API.
- * @param car - The car details (make, model, year)
- * @param outputDir - Optional directory to save the image (defaults to current directory)
- * @returns {Promise<string>} - Path to the saved image file
- */
-export async function generateCarImage(
-  car: Pick<CarSpec, "make" | "model" | "year">,
-  outputDir?: string
-): Promise<string> {
-  let failureStage: ImageGenerationFailureStage = "API request";
-
-  try {
-    const client = createOpenAIClient();
-    const prompt = `A high-resolution photograph of a ${car.year} ${car.make} ${car.model}, studio lighting, realistic, professional car photo.`;
-
-    const result = await client.images.generate({
-      model: "gpt-image-2.5-sunburst",
-      prompt,
-      output_format: "png",
-      size: "1024x1024",
-    });
-
-    failureStage = "response decoding";
-
-    // Extract base64 image data
-    if (!result.data || !result.data[0]) {
-      throw new Error("Failed to generate image: no data returned");
-    }
-
-    // GPT Image models return base64-encoded image data by default.
-    const image_base64 = result.data[0].b64_json;
-    if (!image_base64) {
-      throw new Error("Failed to generate image: no base64 data returned");
-    }
-
-    // Convert base64 to Buffer
-    const image_bytes = Buffer.from(image_base64, "base64");
-
-    failureStage = "directory creation";
-
-    // Generate filename from car details
-    const sanitizedMake = car.make.replace(/[^a-zA-Z0-9]/g, "_");
-    const sanitizedModel = car.model.replace(/[^a-zA-Z0-9]/g, "_");
-    const filename = `${sanitizedMake}_${sanitizedModel}_${car.year}_${nanoid()}.png`;
-    const imageDirectory = outputDir || GENERATED_VEHICLE_IMAGES_DIRECTORY;
-    const filepath = path.join(imageDirectory, filename);
-
-    // Save the image to a file
-    fs.mkdirSync(imageDirectory, { recursive: true });
-
-    failureStage = "file writing";
-    fs.writeFileSync(filepath, image_bytes);
-
-    return outputDir ? filepath : filename;
-  } catch (error: any) {
-    const errorDetails =
-      error?.error ??
-      error?.response?.data?.error ??
-      error?.response?.data ??
-      error?.body?.error ??
-      error?.body;
-    const status =
-      typeof error?.status === "number"
-        ? error.status
-        : typeof error?.response?.status === "number"
-        ? error.response.status
-        : undefined;
-    const code = sanitizeImageErrorDetail(
-      errorDetails?.code ?? error?.code
-    );
-    const type = sanitizeImageErrorDetail(
-      errorDetails?.type ?? error?.type ?? error?.name
-    );
-    const message =
-      sanitizeImageErrorDetail(errorDetails?.message ?? error?.message) ??
-      "Unknown error";
-
-    console.error("Image generation error:", {
-      stage: failureStage,
-      status,
-      code,
-      type,
-      message,
-    });
-
-    throw new Error(`Image generation failed during ${failureStage}: ${message}`);
-  }
-}
-
 export async function recognizeCarByVIN(
   vinInput: string,
   userId?: string
 ): Promise<CarRecognitionResult> {
   const vin = vinSchema.parse(vinInput);
+  let decoded: CarRecognitionResult | null = null;
+  try { decoded = await decodeVpicVIN(vin); } catch { /* Regional coverage or registry availability can require the existing recognition provider. */ }
+  if (decoded) {
+    await saveRecognitionToDatabase(decoded, "vin", userId);
+    return decoded;
+  }
   const client = createOpenAIClient();
   const messages = [
     { role: "system" as const, content: buildSystemPrompt() },
@@ -228,20 +111,8 @@ export async function recognizeCarByVIN(
   try {
     const result = await parseJsonResponse(content);
 
-    // Generate car image after recognition
-    let imagePath: string | null = null;
-    try {
-      if (result.make && result.model && result.year) {
-        imagePath = await generateCarImage({
-          make: result.make,
-          model: result.model,
-          year: result.year,
-        });
-      }
-    } catch (error) {
-      console.error("Failed to generate car image:", error);
-      // Continue without image if generation fails
-    }
+    // Licensed image resolution is independent of identification. Do not synthesize a vehicle photograph.
+    const imagePath = null;
 
     const recognitionResult = { ...result, vin, imagePath };
 
@@ -249,35 +120,9 @@ export async function recognizeCarByVIN(
     await saveRecognitionToDatabase(recognitionResult, "vin", userId);
 
     return recognitionResult;
-  } catch {
-    // Best-effort fallback with minimal fields
-    let imagePath: string | null = null;
-    try {
-      imagePath = await generateCarImage({
-        make: "Unknown",
-        model: "Unknown",
-        year: new Date().getFullYear(),
-      });
-    } catch {
-      // Ignore image generation errors in fallback
-    }
-
-    const fallbackResult = carRecognitionResultSchema.parse({
-      vin,
-      make: "Unknown",
-      model: "Unknown",
-      year: new Date().getFullYear(),
-      imagePath,
-      connectorTypes: [],
-      charging: undefined,
-      confidence: 0,
-      sources: [],
-    });
-
-    // Save fallback result to database
-    await saveRecognitionToDatabase(fallbackResult, "vin", userId);
-
-    return fallbackResult;
+  } catch (error) {
+    // Parsing and persistence failures must not become fabricated recognition records.
+    throw error;
   }
 }
 
@@ -286,6 +131,18 @@ export async function recognizeCarBySpec(
   userId?: string
 ): Promise<CarRecognitionResult> {
   const spec = carSpecSchema.parse(specInput);
+  let structured: CarRecognitionResult | null = null;
+  try {
+    const results = await Promise.allSettled([
+      fetchOpenEvRecords().then(dataset => findOpenEvCandidates(dataset.records, spec)),
+      afdcTesla2023Provider.search(spec),
+    ]);
+    structured = catalogueRecognition(results.flatMap(result => result.status === "fulfilled" ? result.value : []), spec);
+  } catch { /* Preserve the existing provider for vehicles outside catalogue coverage. */ }
+  if (structured) {
+    await saveRecognitionToDatabase(structured, "spec", userId);
+    return structured;
+  }
   const client = createOpenAIClient();
   const messages = [
     { role: "system" as const, content: buildSystemPrompt() },
@@ -307,25 +164,7 @@ export async function recognizeCarBySpec(
   try {
     const result = await parseJsonResponse(content);
 
-    // Generate car image after recognition
-    let imagePath: string | null = null;
-    try {
-      if (result.make && result.model && result.year) {
-        imagePath = await generateCarImage({
-          make: result.make,
-          model: result.model,
-          year: result.year,
-        });
-      }
-    } catch (error: any) {
-      console.error("Failed to generate car image:", {
-        error: error?.message || error,
-        make: result.make,
-        model: result.model,
-        year: result.year,
-      });
-      // Continue without image if generation fails
-    }
+    const imagePath = null;
 
     const recognitionResult = { ...result, imagePath };
 
@@ -333,34 +172,9 @@ export async function recognizeCarBySpec(
     await saveRecognitionToDatabase(recognitionResult, "spec", userId);
 
     return recognitionResult;
-  } catch {
-    // Best-effort fallback - try to generate image even with fallback data
-    let imagePath: string | null = null;
-    try {
-      imagePath = await generateCarImage({
-        make: spec.make,
-        model: spec.model,
-        year: spec.year,
-      });
-    } catch {
-      // Ignore image generation errors in fallback
-    }
-
-    const fallbackResult = carRecognitionResultSchema.parse({
-      make: spec.make,
-      model: spec.model,
-      year: spec.year,
-      imagePath,
-      connectorTypes: [],
-      charging: undefined,
-      confidence: 0,
-      sources: [],
-    });
-
-    // Save fallback result to database
-    await saveRecognitionToDatabase(fallbackResult, "spec", userId);
-
-    return fallbackResult;
+  } catch (error) {
+    // Parsing and persistence failures must not become fabricated recognition records.
+    throw error;
   }
 }
 
@@ -398,11 +212,14 @@ async function saveRecognitionToDatabase(
           }
         : undefined,
       confidence: result.confidence,
+      identificationSource: result.identificationSource,
       sources: result.sources || [],
       recognitionMethod: method,
     };
 
     const saved = await CarRecognition.create(recognitionData);
+    // Await the cheap durable reservation on serverless; provider work runs in the worker.
+    await import("./vehicleImages/prepare.js").then(({ prepareVehicleImage }) => prepareVehicleImage(result));
     console.log(
       `Successfully saved car recognition: ${saved._id} for user: ${
         userId || "anonymous"
@@ -450,6 +267,7 @@ function recognitionToResponse(
         }
       : undefined,
     confidence: doc.confidence,
+    identificationSource: doc.identificationSource,
     sources: doc.sources || [],
     createdAt: doc.createdAt.toISOString(),
     updatedAt: doc.updatedAt.toISOString(),
@@ -470,6 +288,7 @@ export async function getUserRecognitions(
     updatedAt: string;
   })[]
 > {
+  if (!userId) return [];
   await connectToDatabase();
 
   const recognitions = await CarRecognition.find({ userId })
@@ -495,10 +314,11 @@ export async function getRecognitionById(
     })
   | null
 > {
+  if (!userId) return null;
   await connectToDatabase();
 
   const query: any = { _id: recognitionId };
-  // If userId is provided, ensure the recognition belongs to that user
+  // History is always owner-scoped, including direct service calls.
   if (userId) {
     query.userId = userId;
   }
@@ -526,10 +346,11 @@ export async function getRecognitionByVIN(
     })
   | null
 > {
+  if (!userId) return null;
   await connectToDatabase();
 
   const query: any = { vin };
-  // If userId is provided, prioritize user's own recognition
+  // Never retrieve a different owner's recognition of the same VIN.
   if (userId) {
     query.userId = userId;
   }
@@ -564,6 +385,7 @@ export async function searchRecognitions(
     updatedAt: string;
   })[]
 > {
+  if (!filters.userId) return [];
   await connectToDatabase();
 
   const query: any = {};

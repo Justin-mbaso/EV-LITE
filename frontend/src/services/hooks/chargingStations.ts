@@ -31,7 +31,7 @@ export function useSearchChargingStationsPost(
 export function useCompanyChargingStations() {
   return useQuery({
     queryKey: ["charging-stations", "company"],
-    queryFn: chargingStationsApi.getCompanyStations,
+    queryFn: () => chargingStationsApi.getCompanyStations(),
     staleTime: 60_000, // 1 minute
   });
 }

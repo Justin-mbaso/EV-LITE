@@ -15,6 +15,7 @@ import {
   VehicleProfileError,
 } from "../../services/vehicleService.js";
 import { listSavedVehicles, createAdditionalVehicle, selectSavedVehicle } from "../../services/vehicleGarageService.js";
+import { prepareVehicleImage } from "../../services/vehicleImages/prepare.js";
 
 export const vehiclesRouter = Router();
 
@@ -28,14 +29,14 @@ vehiclesRouter.get("/",async(req:any,res)=>{
 vehiclesRouter.post("/additional",async(req:any,res)=>{
   const body=createVehicleProfileRequestSchema.safeParse(req.body),key=vehicleCreationIdempotencyKeySchema.safeParse(req.get("Idempotency-Key"));
   if(!body.success||!key.success)return res.status(400).json({error:"Reviewed vehicle details and a valid Idempotency-Key are required"});
-  try{return res.status(201).json({vehicle:await createAdditionalVehicle(req.user.id,body.data,key.data)})}
+  try{return res.status(201).json({vehicle:await prepareVehicleImage(await createAdditionalVehicle(req.user.id,body.data,key.data))})}
   catch(error){return res.status(error instanceof VehicleProfileError?error.statusCode:503).json({error:error instanceof VehicleProfileError?error.message:"Could not confirm the vehicle save. Check before retrying."})}
 });
 
 vehiclesRouter.post("/:vehicleId/select",async(req:any,res)=>{
   const body=selectVehicleRequestSchema.safeParse(req.body);
   if(!body.success)return res.status(400).json({error:"Review your current vehicle selection before continuing"});
-  try{return res.json({vehicle:await selectSavedVehicle(req.user.id,req.params.vehicleId,body.data.expectedSelectedVehicleId)})}
+  try{return res.json({vehicle:await prepareVehicleImage(await selectSavedVehicle(req.user.id,req.params.vehicleId,body.data.expectedSelectedVehicleId))})}
   catch(error){return res.status(error instanceof VehicleProfileError?error.statusCode:503).json({error:error instanceof VehicleProfileError?error.message:"Could not confirm the selection. Check your vehicles and try again."})}
 });
 
@@ -46,14 +47,14 @@ vehiclesRouter.get("/creation-state", async (req: any, res) => {
 
 vehiclesRouter.post("/creation-resume",async(req:any,res)=>{
   if(Object.keys(req.body??{}).length)return res.status(400).json({error:"No vehicle details are accepted by this recovery action"});
-  try{return res.json({vehicle:await resumePrimaryVehicleCreation(req.user.id)})}
+  try{return res.json({vehicle:await prepareVehicleImage(await resumePrimaryVehicleCreation(req.user.id))})}
   catch(error){return res.status(error instanceof VehicleProfileError?error.statusCode:503).json({error:error instanceof VehicleProfileError?error.message:"Your previous save is still unresolved. Check again before creating another profile."})}
 });
 
 vehiclesRouter.get("/primary", async (req: any, res) => {
   try {
     const vehicle = await getPrimaryVehicle(req.user.id);
-    return res.json({ vehicle });
+    return res.json({ vehicle: await prepareVehicleImage(vehicle) });
   } catch (error) {
     if (error instanceof VehicleProfileError) {
       return res.status(error.statusCode).json({ error: error.message });
@@ -86,7 +87,7 @@ vehiclesRouter.post("/", async (req: any, res) => {
       parse.data,
       idempotencyKey.data
     );
-    return res.status(201).json({ vehicle });
+    return res.status(201).json({ vehicle: await prepareVehicleImage(vehicle) });
   } catch (error) {
     if (error instanceof VehicleProfileError) {
       return res.status(error.statusCode).json({ error: error.message });
@@ -112,7 +113,7 @@ vehiclesRouter.patch("/:vehicleId", async (req: any, res) => {
     if (!vehicle) {
       return res.status(404).json({ error: "Vehicle profile not found" });
     }
-    return res.json({ vehicle });
+    return res.json({ vehicle: await prepareVehicleImage(vehicle) });
   } catch (error) {
     if (error instanceof VehicleProfileError) {
       return res.status(error.statusCode).json({ error: error.message });

@@ -137,7 +137,9 @@ function resolveStations(query: string, stations: ChargingStation[]) {
 
 /** Read-only adapter over the same demonstration listings used by the stations API. */
 export class AdvisorStationContextService {
-  constructor(private readonly readStations: StationReader = getCompanyStations) {}
+  // This legacy tool's response contract explicitly describes demonstration listings.
+  // Genuine installations use the provenance-aware station discovery API.
+  constructor(private readonly readStations: StationReader = () => getCompanyStations("demo")) {}
 
   async find(query: string): Promise<ChargingStation[]> {
     return resolveStations(query, await this.readStations());
