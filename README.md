@@ -110,7 +110,7 @@ Production frontend builds require an explicit HTTPS `VITE_API_BASE_URL` ending 
 
 The original frontend's 20 commits and backend's 11 commits were scanned before local import and preserved as ancestors with original commit IDs/authorship. Two import merge commits place their trees under frontend/ and backend/; subsequent commits transfer the approved uncommitted application and Gate 11 refinements. No original repository branch, remote or working file was changed.
 
-Original upstream attribution is retained in [history provenance](docs/HISTORY_PROVENANCE.md). The canonical remote is `https://github.com/Justin-mbaso/EV-LITE`, branch `main`. Review the current release report and staged changes before publication. No new commit, push or deployment is authorized by the current preparation task. Retained upstream history and third-party assets still require the documented publication-rights/license review; no new license grant is assumed.
+Original upstream attribution is retained in [history provenance](docs/HISTORY_PROVENANCE.md). The canonical remote is `https://github.com/Justin-mbaso/EV-LITE`, branch `main`. The owner subsequently authorized publication and deployment; release commit `19fdc0a` preserves the existing history. See [hosted deployment status](docs/HOSTED_DEPLOYMENT_REPORT.md) for actual preview/runtime verification and remaining access requirements. Retained upstream history and third-party assets keep their documented attribution and licences; no new licence grant is assumed.
 
 
 ## Consolidated deployment preparation

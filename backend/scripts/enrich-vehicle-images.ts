@@ -17,15 +17,15 @@ const { values } = parseArgs({ options: { audit: { type: "boolean" }, limit: { t
 let stage = "configuration";
 async function run() {
   if (process.env.MONGODB_DB !== "evliter_dev" || process.env.NODE_ENV !== "development" || !process.env.MONGODB_URI) throw new Error("Isolated configuration required");
-  if(values.storage){if(!["mongo","filesystem"].includes(values.storage))throw new Error("Unsupported image storage mode");process.env.VEHICLE_IMAGE_STORAGE=values.storage;}
-  if(values.storage==="mongo"&&!configuredImageStorageBudget())throw new Error("Image storage capacity must be explicitly confirmed and configured before uploads");
+  if(values.storage){if(!["mongo","filesystem","blob"].includes(values.storage))throw new Error("Unsupported image storage mode");process.env.VEHICLE_IMAGE_STORAGE=values.storage;}
+  if(["mongo","blob"].includes(values.storage??"")&&!configuredImageStorageBudget())throw new Error("Image storage capacity must be explicitly confirmed and configured before uploads");
   stage = "database-connection";
   await mongoose.connect(process.env.MONGODB_URI, { dbName: "evliter_dev", autoIndex: false, autoCreate: false, serverSelectionTimeoutMS: 30000 });
   stage = "database-identity-and-ping";
   if (mongoose.connection.db?.databaseName !== "evliter_dev") throw new Error("Actual database identity rejected");
   await mongoose.connection.db.command({ ping: 1 });
   console.log("Verified actual database: evliter_dev");
-  if(values["migrate-assets"]){stage="durable-asset-migration";if(values.storage!=="mongo")throw new Error("Asset migration requires explicit Mongo storage");console.log(JSON.stringify(await migrateVehicleImageAssets()));return;}
+  if(values["migrate-assets"]){stage="durable-asset-migration";if(!["mongo","blob"].includes(values.storage??""))throw new Error("Asset migration requires explicit durable storage");console.log(JSON.stringify(await migrateVehicleImageAssets()));return;}
   if(values["pending-only"]){stage="pending-image-jobs";console.log(JSON.stringify({results:await processPendingVehicleImages(Number(values.limit??1))}));return;}
   if (values["retry-temporary"] && !values.audit) await VehicleImageResolution.updateMany({ status: "unresolved", reason: "provider-unavailable" }, { $set: { retryAfter: new Date() } });
   if (values["review-source"] || values.make || values.model || values.year) {

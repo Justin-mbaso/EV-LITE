@@ -8,8 +8,10 @@ if(process.env.IMAGE_WORKER_ENABLED!=="true"||!process.env.MONGODB_URI||!process
 if(!["development","production"].includes(process.env.NODE_ENV??"")||process.env.NODE_ENV==="development"&&process.env.MONGODB_DB!=="evliter_dev")throw Error("Worker environment is not approved.");
 if(process.env.NODE_TLS_REJECT_UNAUTHORIZED==="0")throw Error("TLS verification must remain enabled.");
 const maximum=Number(process.env.VEHICLE_IMAGE_STORAGE_MAX_BYTES);if(!Number.isSafeInteger(maximum)||maximum<3*1024*1024)throw Error("Confirm an image storage budget before enabling uploads.");
+const storage=process.env.VEHICLE_IMAGE_STORAGE??"mongo";
+if(!["mongo","blob"].includes(storage)||storage==="blob"&&!process.env.BLOB_STORE_ID)throw Error("Worker requires configured durable image storage.");
 if(values.check){console.log("Worker configuration checked. No database/provider request made.");process.exit(0);}
-process.env.VEHICLE_IMAGE_STORAGE="mongo";
+process.env.VEHICLE_IMAGE_STORAGE=storage;
 const {connectToDatabase}=await import("../dist/lib/db.js");
 const {processPendingVehicleImages}=await import("../dist/services/vehicleImages/resolver.js");
 const mongoose=(await import("mongoose")).default;

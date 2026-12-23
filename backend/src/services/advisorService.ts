@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { ChatCompletionMessageParam } from "openai/resources/chat/completions/completions.js";
+import type { ChatCompletion, ChatCompletionMessageParam } from "openai/resources/chat/completions/completions.js";
 import { createOpenAIClient } from "../lib/openaiClient.js";
 import { logger } from "../lib/logger.js";
 import type {
@@ -88,7 +88,7 @@ export class OpenAIAdvisorProvider implements AdvisorProvider {
     ];
     const toolRunner = input.executeTool ?? ((name, argumentsJson) =>
       executeAdvisorTool(name, argumentsJson, vehicleContext, undefined, input.message));
-    const completion = await client.chat.completions.create(
+    const completion: ChatCompletion = await client.chat.completions.create(
       {
         model,
         messages,

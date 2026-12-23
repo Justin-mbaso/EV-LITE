@@ -12,7 +12,7 @@
     "start": "node scripts/start-production.mjs",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test src/services/vehicleCatalog/openEvDataProvider.test.ts src/services/vehicleCatalog/afdcTesla2023Provider.test.ts src/services/advisor/advisorService.test.ts src/services/advisor/trustedContextService.test.ts src/services/advisor/evAdvisorTools.test.ts src/services/advisor/openAIAdvisorProvider.test.ts src/services/readiness.test.ts src/services/chargingStationService.test.ts src/services/chargingIntegrity.test.ts src/services/vehicleImages/vehicleImages.test.ts src/services/vehicleImages/storage.test.ts src/services/vehicleImages/openverse.test.ts src/services/authService.test.ts src/lib/runtime.test.ts src/lib/httpErrors.test.ts src/lib/db.test.ts src/serverless.test.ts src/services/recognitionSecurity.test.ts src/lib/openaiClient.test.ts",
+    "test": "tsx --test src/services/vehicleCatalog/openEvDataProvider.test.ts src/services/vehicleCatalog/afdcTesla2023Provider.test.ts src/services/advisor/advisorService.test.ts src/services/advisor/trustedContextService.test.ts src/services/advisor/evAdvisorTools.test.ts src/services/advisor/openAIAdvisorProvider.test.ts src/services/readiness.test.ts src/services/chargingStationService.test.ts src/services/chargingIntegrity.test.ts src/services/vehicleImages/vehicleImages.test.ts src/services/vehicleImages/storage.test.ts src/services/vehicleImages/openverse.test.ts src/services/authService.test.ts src/lib/runtime.test.ts src/lib/httpErrors.test.ts src/lib/db.test.ts src/serverless.test.ts src/services/recognitionSecurity.test.ts src/lib/openaiClient.test.ts src/services/vehicleImages/blobStorage.test.ts",
     "test:advisor:integration": "tsx --test src/services/advisor/advisorMongo.integration.test.ts",
     "test:sessions": "tsx --test src/services/chargingIntegrity.test.ts",
     "test:sessions:integration": "tsx --test src/services/chargingSessionMongo.integration.test.ts"
@@ -23,6 +23,7 @@
   "type": "module",
   "description": "",
   "dependencies": {
+    "@vercel/blob": "3.0.1",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",

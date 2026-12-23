@@ -11,7 +11,7 @@ import { VehicleSpecification } from "../../models/VehicleSpecification.js";
 import { normalizeVehicleMake, normalizeVehicleModel } from "../vehicleCatalog/identityOptions.js";
 import { VehicleImageProviderState } from "../../models/VehicleImageProviderState.js";
 import staticAssets from "../../data/vehicleImageAssets.json" with { type: "json" };
-import { persistVehicleImage, VEHICLE_IMAGE_DIRECTORY, configuredImageStorageBudget } from "./storage.js";
+import { persistVehicleImage, VEHICLE_IMAGE_DIRECTORY, configuredImageStorageBudget, vehicleImageStorageMode } from "./storage.js";
 import { VehicleImageAsset } from "../../models/VehicleImageAsset.js";
 import { isServerlessRuntime } from "../../lib/runtime.js";
 
@@ -22,6 +22,7 @@ const jobs = new Map<string, Promise<ImageResolution>>();
 const ensureConnection = async () => { if (VehicleImageResolution.db.readyState !== 1) await connectToDatabase(); };
 let queue: Promise<unknown> = Promise.resolve();
 const downloads = new Map<string, ReturnType<typeof persistVehicleImage>>();
+const durableImage = (image: LicensedVehicleImage | undefined) => image?.storage === "mongo" || image?.storage === "blob" || image?.storage === "static";
 export async function existingVehicleImage(identity: ImageIdentity): Promise<LicensedVehicleImage | null> {
   const asset = staticAssets.find(asset => compact(canonicalImageIdentity(asset).make) === compact(identity.make) && compact(canonicalImageIdentity(asset).model) === compact(identity.model) && asset.year === identity.year && (!identity.trim || !asset.depictedTrim || compact(identity.trim) === compact(asset.depictedTrim)));
   if (!asset) return null;
@@ -113,12 +114,12 @@ export async function resolveVehicleImage(input: ImageIdentity, options: { wait?
   await ensureConnection();
   const cached = await VehicleImageResolution.findById(key).lean();
   if (cached?.status === "ready") {
-    if (isServerlessRuntime() && cached.image?.storage !== "mongo" && cached.image?.storage !== "static") return { status: "unresolved", reason: "durable-image-migration-required" };
+    if (isServerlessRuntime() && !durableImage(cached.image)) return { status: "unresolved", reason: "durable-image-migration-required" };
     return response(cached);
   }
   if (identity.trim) {
     const base = await VehicleImageResolution.findById(imageIdentityKey({ ...identity, trim: undefined })).lean();
-    if (base?.status === "ready" && base.image?.modelReference && (!isServerlessRuntime() || base.image.storage === "mongo" || base.image.storage === "static")) return response(base);
+    if (base?.status === "ready" && base.image?.modelReference && (!isServerlessRuntime() || durableImage(base.image))) return response(base);
   }
   if (cached?.status === "unresolved" && cached.policyVersion === IMAGE_POLICY_VERSION && !options.reviewedFile && Number(cached.retryAfter) > Date.now()) return response(cached);
   if (cached?.status === "pending" && Number(cached.leaseExpiresAt) > Date.now() && !jobs.has(key)) return response(cached);
@@ -167,7 +168,9 @@ export async function processPendingVehicleImages(limit = 1) {
 
 export async function migrateVehicleImageAssets() {
   await ensureConnection();
-  const records = await VehicleImageResolution.find({ status: "ready", "image.storage": { $ne: "mongo" } }).lean();
+  const mode = vehicleImageStorageMode();
+  if (mode === "filesystem") throw new Error("Durable image storage is required for migration");
+  const records = await VehicleImageResolution.find({ status: "ready", "image.storage": { $nin: ["static", mode] } }).lean();
   let migrated = 0, missing = 0;
   for (const record of records) {
     const old = record.image, filename = old?.url.match(/^\/vehicle-images\/([a-f0-9]{64}\.(?:jpe?g|png|webp))$/)?.[1];
@@ -175,7 +178,7 @@ export async function migrateVehicleImageAssets() {
     let bytes: Buffer;
     try { bytes = await readFile(join(VEHICLE_IMAGE_DIRECTORY, filename)); } catch { missing++; continue; }
     const stored = await persistVehicleImage(bytes);
-    if (stored.storage !== "mongo") throw new Error("Durable migration requires Mongo image storage");
+    if (stored.storage !== "mongo" && stored.storage !== "blob") throw new Error("Durable image storage is required for migration");
     const update = await VehicleImageResolution.updateOne({ _id: record._id, "image.url": old.url }, { $set: { image: { ...old, ...stored } } });
     migrated += update.modifiedCount;
   }

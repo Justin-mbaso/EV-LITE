@@ -1,5 +1,9 @@
 # Vercel deployment preparation
 
+For the subsequent owner-authorized publication and actual hosted Preview
+execution, see [HOSTED_DEPLOYMENT_REPORT.md](HOSTED_DEPLOYMENT_REPORT.md).
+Preparation statements below are historical, not the latest deployment status.
+
 Status: configuration prepared, **not deployed**. Use two projects connected to
 `Justin-mbaso/EV-LITE`, branch `main`. No Vercel projects were created, secrets
 changed, repositories published or production records accessed in this task.
@@ -74,8 +78,8 @@ upon for correctness because expiry is checked explicitly.
 
 ## Durable vehicle images
 
-Reviewed static images ship with the frontend. Dynamic production images use
-MongoDB assets, never Vercel's temporary filesystem. They are optimized to WebP,
+Reviewed static images ship with the frontend. Dynamic images use explicitly
+selected MongoDB assets or Vercel Blob, never Vercel's temporary filesystem. They are optimized to WebP,
 bounded to 3 MiB per asset and deduplicated by SHA-256, with source/licence/credit
 and transformation metadata retained in the image-resolution record.
 

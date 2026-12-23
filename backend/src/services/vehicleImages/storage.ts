@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { VehicleImageAsset, VehicleImageStorageBudget } from "../../models/VehicleImageAsset.js";
 import { connectToDatabase } from "../../lib/db.js";
 import { isProductionRuntime, isServerlessRuntime } from "../../lib/runtime.js";
+import { persistBlobVehicleImage } from "./blobStorage.js";
 
 export const VEHICLE_IMAGE_DIRECTORY = fileURLToPath(new URL("../../../.local/vehicle-images/", import.meta.url));
 export const MAX_STORED_IMAGE_BYTES = 3 * 1024 * 1024;
@@ -12,7 +13,8 @@ export function configuredImageStorageBudget(): number | null {
   const value = Number(process.env.VEHICLE_IMAGE_STORAGE_MAX_BYTES);
   return Number.isSafeInteger(value) && value >= MAX_STORED_IMAGE_BYTES ? value : null;
 }
-export function vehicleImageStorageMode(): "mongo" | "filesystem" {
+export function vehicleImageStorageMode(): "mongo" | "filesystem" | "blob" {
+  if (process.env.VEHICLE_IMAGE_STORAGE === "blob") return "blob";
   if (isProductionRuntime() || isServerlessRuntime()) return "mongo";
   return process.env.VEHICLE_IMAGE_STORAGE === "mongo" ? "mongo" : "filesystem";
 }
@@ -31,12 +33,16 @@ export async function optimiseVehicleImage(input: Buffer) {
 
 export async function persistVehicleImage(input: Buffer) {
   const approvedMaximum = configuredImageStorageBudget();
-  if (vehicleImageStorageMode() === "mongo" && approvedMaximum === null) throw new Error("image-storage-budget-unconfirmed");
+  const mode = vehicleImageStorageMode();
+  if (mode !== "filesystem" && approvedMaximum === null) throw new Error("image-storage-budget-unconfirmed");
   const image = await optimiseVehicleImage(input), filename = image.contentHash + ".webp";
-  if (vehicleImageStorageMode() === "filesystem") {
+  let url = "/vehicle-images/" + filename;
+  if (mode === "filesystem") {
     await mkdir(VEHICLE_IMAGE_DIRECTORY, { recursive: true });
     try { await writeFile(join(VEHICLE_IMAGE_DIRECTORY, filename), image.bytes, { flag: "wx" }); }
     catch (error) { if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error; }
+  } else if (mode === "blob") {
+    url = await persistBlobVehicleImage(image, approvedMaximum!);
   } else {
     if (VehicleImageAsset.db.readyState !== 1) await connectToDatabase();
     if (!await VehicleImageAsset.exists({ _id: image.contentHash })) {
@@ -52,7 +58,7 @@ export async function persistVehicleImage(input: Buffer) {
       }
     }
   }
-  return { url: "/vehicle-images/" + filename, contentHash: image.contentHash, width: image.width, height: image.height, storage: vehicleImageStorageMode(), changes: image.changes };
+  return { url, contentHash: image.contentHash, width: image.width, height: image.height, storage: mode, changes: image.changes };
 }
 
 export async function readVehicleImageAsset(filename: string) {

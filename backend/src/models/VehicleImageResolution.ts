@@ -7,7 +7,7 @@ export interface LicensedVehicleImage {
   modelReference: boolean; match: "exact-year" | "model-generation" | "owner-reviewed-generation";
   verification: "source-metadata-validated" | "owner-reviewed-identity";
   evidence: string[]; checkedAt: string; contentHash: string;
-  storage?: "filesystem" | "mongo" | "static"; changes?: string; depictedTrim?: string | null;
+  storage?: "filesystem" | "mongo" | "static" | "blob"; changes?: string; depictedTrim?: string | null;
 }
 export interface ImageResolutionRecord {
   _id: string; identity: ImageIdentity; status: "pending" | "ready" | "unresolved";
