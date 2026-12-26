@@ -4,6 +4,7 @@
   "type": "module",
   "engines": { "node": "24.x" },
   "scripts": {
+    "setup": "npm --prefix backend ci --include=dev && npm --prefix frontend ci --include=dev",
     "images:enrich": "node scripts/enrich-vehicle-images.mjs",
     "images:audit": "node scripts/enrich-vehicle-images.mjs --audit",
     "images:worker": "node scripts/enrich-vehicle-images.mjs --pending-only",

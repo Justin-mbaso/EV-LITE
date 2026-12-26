@@ -1,26 +1,27 @@
-# Canonical local application
+# Local development
 
-Run this command in PowerShell:
+Use the canonical EV-LITE repository and the root **`npm run dev`** command. The complete fresh-clone instructions are in [README.md](../README.md#developer-setup).
 
-```powershell
-npm.cmd --prefix "C:\Users\Admin\Desktop\Work\EV-LITE" run dev
-```
+1. Install Node 24.x and run `npm run setup` once.
+2. Copy `backend/.env.example` to `backend/.env` and enter the authorized development MongoDB URI, explicit database name and JWT secret. Configure OpenAI there if needed.
+3. Copy `frontend/.env.example` to `frontend/.env.local`; configure only public browser settings.
+4. Run `npm run dev:check`, then `npm run dev`. In PowerShell, `npm.cmd` is equivalent.
+5. Open http://localhost:5175. Backend API: http://localhost:3001/api. Ctrl+C stops both owned processes.
 
-Use **http://localhost:5175**. Its API is **http://localhost:3001/api**. The only permitted database for this command is **evliter_dev**. Do not run development commands in the original EVLiter-Workspace repositories alongside it. Close older localhost tabs and use the canonical URL; browser storage is separate for each origin/port.
+The backend uses the selected environment file before app initialization. Its MongoDB URI/database override inherited shell values. The root command fixes ports and local CORS, sends no server credentials to Vite, and waits for `[development.ready]` with connected state, the actual configured database name and port 3001. `/health` alone does not establish database identity. Missing files/values, wrong readiness identity and occupied ports stop startup instead of falling back or selecting another application.
 
-This command works from any terminal directory. The root launcher uses the consolidated frontend and backend, checks isolated configuration, refuses occupied ports instead of silently choosing a new port, and starts Vite only after the backend reports the actual connected database identity and listening port. Vite uses Node 24's native configuration loader; the historical runner loader failed with a 60-second transport timeout. It stops its own child process trees if either service exits or on Ctrl+C. It does not kill another process that owns a port. No shell interpolation, TLS bypass, production fallback or dependency installation is performed.
+## Existing private configuration
 
-## Private configuration
+On this machine, ignored `.local/development.json` already points to approved private files. These paths remain supported without moving, copying or editing credentials. A fresh clone does not require that file. Optional keys are `backendEnvFile`, `frontendEnvFile` and a legacy `openAIEnvFile`; the last is an explicit allowlist for OpenAI values only and cannot supply database settings. Without overrides, the defaults are `backend/.env` and `frontend/.env.local`. There is no automatic lookup of the original repositories or another database.
 
-No existing environment file has been changed. On this machine, ignored `.local/development.json` contains **file paths only** pointing to the existing restricted development environment and approved public browser settings. The standard environment file supplies only the existing OpenAI allowlist through the isolated backend launcher; its MongoDB configuration is never used. Credentials are read in memory and never printed or copied to the frontend. The frontend API destination is set by the root launcher, regardless of an inherited VITE_API_BASE_URL.
+Historical isolated and PowerShell launchers are retained for compatibility; they are not part of the normal startup sequence. Development and hosted deployments run the same application; environment variables select the database and integrations.
 
-For a fresh clone, the defaults are `backend/.env.development.local`, optional OpenAI fallback `backend/.env`, and `frontend/.env.local`. Set the isolated file to `MONGODB_DB=evliter_dev` and `NODE_ENV=development`, with a database user restricted to that database. Enter credentials only in your local editor, never in shell history or Git. Do not copy the administrator database URI into the isolated file. Existing private files may instead be referenced with `backendEnvFile`, `openAIEnvFile`, and `frontendEnvFile` in the ignored path configuration.
+## Troubleshooting
 
-```powershell
-npm.cmd run dev:check  # file validation only; no MongoDB connection
-npm.cmd run test:dev   # synthetic launcher/isolation/port/cleanup checks
-```
+- **Port occupied:** inspect the listener's owner. Stop only a confirmed redundant EV-LITE instance; the launcher will not terminate an unrelated process. Do not run the original checkouts alongside this application.
+- **MongoDB unavailable:** inspect sanitized connection-stage diagnostics, Atlas cluster/current-IP access and DNS/TCP/TLS connectivity. Keep certificate validation enabled. Do not switch databases to hide a failure.
+- **Startup takes time:** the existing ten-minute overall readiness budget accommodates unusually slow cold module loading on this Windows host; MongoDB's own connection deadlines are unchanged. Progress is printed every 30 seconds. The frontend stays stopped until actual readiness.
+- **Session could not be restored:** recover the backend, then Try again; Return to sign in clears local state without bypassing authentication. Browser storage is origin-specific: older localhost ports may hold unrelated sessions.
+- **Optional provider unavailable:** configure the relevant provider securely or use the existing honest unavailable/manual-review path. A running API does not establish provider readiness.
 
-Actual readiness is the `[development.ready]` diagnostic with database `evliter_dev`, readyState `1`, and port `3001`; `/health` alone is insufficient. If the database fails, the frontend does not start. The overall cold-start budget is ten minutes, with progress every thirty seconds: an isolated Mongoose module import took 246 seconds on this Windows host during verification. This is separate from the unchanged MongoDB server-selection/connection deadlines. Diagnose DNS, TCP, TLS and Atlas current-IP access with certificate validation enabled; do not switch databases or open unrestricted network access.
-
-If restoration fails because the API is unavailable, use **Try again** after recovery or **Return to sign in**, which clears local session state. Invalid/expired sessions follow existing server validation and refresh handling. This does not grant access to protected routes or reset any password.
+`npm run test:dev` checks configuration precedence, secret isolation, expected readiness, occupied-port behaviour and owned-process cleanup with synthetic data, without connecting to MongoDB. The ordinary backend development launcher also supports `npm --prefix backend run dev -- --self-test` and `--process-self-test`; the latter intentionally returns 23 to verify exit-code propagation.

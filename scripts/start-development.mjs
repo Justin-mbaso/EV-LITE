@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import net from "node:net";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { createChildEnvironment, loadLocalConfig } from "../backend/scripts/start-local-dev.mjs";
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const frontendPort = 5175;
@@ -15,26 +16,25 @@ const publicSettings = ["VITE_MAP_PROVIDER", "VITE_MAPBOX_ACCESS_TOKEN", "VITE_M
 export function loadConfiguration(directory = root) {
   const localPath = resolve(directory, ".local/development.json");
   const local = existsSync(localPath) ? JSON.parse(readFileSync(localPath, "utf8")) : {};
-  const backendEnvFile = resolve(directory, local.backendEnvFile || "backend/.env.development.local");
-  const openAIEnvFile = resolve(directory, local.openAIEnvFile || "backend/.env");
+  const backendEnvFile = resolve(directory, local.backendEnvFile || "backend/.env");
+  const openAIEnvFile = local.openAIEnvFile ? resolve(directory, local.openAIEnvFile) : undefined;
   const frontendEnvFile = resolve(directory, local.frontendEnvFile || "frontend/.env.local");
-  if (!existsSync(backendEnvFile)) throw new Error("Isolated development file missing. See docs/LOCAL_DEVELOPMENT.md. No services started.");
-  const config = dotenv.parse(readFileSync(backendEnvFile));
-  if (config.MONGODB_DB !== "evliter_dev" || config.NODE_ENV !== "development" || !/^mongodb(?:\+srv)?:\/\/\S+$/i.test(config.MONGODB_URI?.trim() || "")) {
-    throw new Error("Isolated configuration rejected: evliter_dev, development mode and a MongoDB URI are required. No services started.");
-  }
-  return { backendEnvFile, openAIEnvFile, frontendEnvFile };
+  const values = loadLocalConfig(backendEnvFile);
+  return { backendEnvFile, openAIEnvFile, frontendEnvFile, database: values.MONGODB_DB };
 }
 
 export function childEnvironments(config, inherited = process.env) {
-  const backend = { ...inherited, EVLITE_DEV_ENV_FILE: config.backendEnvFile, EVLITE_OPENAI_ENV_FILE: config.openAIEnvFile, EVLITE_DEV_PORT: String(backendPort) };
-  // The isolated backend launcher enforces file-only MongoDB settings. Vite receives no server secrets.
+  const values = loadLocalConfig(config.backendEnvFile);
+  const backend = createChildEnvironment(values, config.backendEnvFile, {
+    ...inherited, EVLITE_DEV_ENV_FILE: config.backendEnvFile, EVLITE_OPENAI_ENV_FILE: config.openAIEnvFile || "", EVLITE_DEV_PORT: String(backendPort),
+  });
+  // The same backend launcher uses the selected file. Vite receives no server secrets.
   const frontend = { ...inherited };
   for (const key of Object.keys(frontend)) {
-    if (/^(MONGODB_|JWT_|OPENAI_|DOTENV_|EVLITE_.*(?:ENV|DNS)|VITE_)/i.test(key)) delete frontend[key];
+    if (/^(MONGODB_|JWT_|OPENAI_|BLOB_|VEHICLE_IMAGE_|IMAGE_WORKER_|DOTENV_|EVLITE_|VERCEL|VITE_)/i.test(key)) delete frontend[key];
   }
-  const values = existsSync(config.frontendEnvFile) ? dotenv.parse(readFileSync(config.frontendEnvFile)) : {};
-  for (const key of publicSettings) if (values[key]) frontend[key] = values[key];
+  const publicValues = existsSync(config.frontendEnvFile) ? dotenv.parse(readFileSync(config.frontendEnvFile)) : {};
+  for (const key of publicSettings) if (publicValues[key]) frontend[key] = publicValues[key];
   frontend.NODE_ENV = "development";
   frontend.VITE_API_BASE_URL = `http://localhost:${backendPort}/api`;
   return { backend, frontend };
@@ -58,7 +58,10 @@ export function stopOwnedChild(child) {
       console.error(`[development.stop] Complete shutdown of owned PID ${child.pid} could not be confirmed; inspect its descendants before restarting.`);
       child.kill("SIGTERM");
     }
-  } else child.kill("SIGTERM");
+  } else {
+    // Each launched service owns a separate process group, including npm/tsx descendants.
+    try { process.kill(-child.pid, "SIGTERM"); } catch { child.kill("SIGTERM"); }
+  }
 }
 
 export async function main(args = process.argv.slice(2)) {
@@ -67,10 +70,10 @@ export async function main(args = process.argv.slice(2)) {
   const environments = childEnvironments(config);
   const npmCli = process.env.npm_execpath;
   if (!npmCli || !existsSync(npmCli)) throw new Error("Start from the consolidated root using npm.cmd run dev.");
-  const check = spawnSync(process.execPath, [npmCli, "run", "dev:isolated", "--", "--check"], { cwd: resolve(root, "backend"), env: environments.backend, stdio: "inherit", shell: false, windowsHide: true });
-  if (check.status !== 0) throw new Error("Isolated configuration check failed. No services started.");
+  const check = spawnSync(process.execPath, [npmCli, "run", "dev", "--", "--check"], { cwd: resolve(root, "backend"), env: environments.backend, stdio: "inherit", shell: false, windowsHide: true });
+  if (check.status !== 0) throw new Error("Development configuration check failed. No services started.");
   if (args.includes("--check")) {
-    console.log("Configuration OK: consolidated repository; evliter_dev; frontend 5175 -> backend 3001. No connection attempted.");
+    console.log(`Configuration OK: consolidated repository; database ${config.database}; frontend 5175 -> backend 3001. No connection attempted.`);
     return;
   }
   await assertPortAvailable(frontendPort);
@@ -94,14 +97,14 @@ export async function main(args = process.argv.slice(2)) {
   }
   for (const signal of ["SIGINT", "SIGTERM"]) process.once(signal, () => stop(0));
   function launch(directory, arguments_, env, pipe = false) {
-    const child = spawn(process.execPath, [npmCli, ...arguments_], { cwd: resolve(root, directory), env, stdio: pipe ? ["inherit", "pipe", "pipe"] : "inherit", shell: false, windowsHide: true });
+    const child = spawn(process.execPath, [npmCli, ...arguments_], { cwd: resolve(root, directory), env, stdio: pipe ? ["inherit", "pipe", "pipe"] : "inherit", shell: false, windowsHide: true, detached: process.platform !== "win32" });
     children.push(child);
     child.once("error", () => { console.error(`Could not start ${directory}.`); stop(1); });
     child.once("exit", code => { if (!stopping) stop(code || 1); });
     return child;
   }
-  console.log("Starting the consolidated isolated backend. Frontend waits for actual database readiness.");
-  const backend = launch("backend", ["run", "dev:isolated"], environments.backend, true);
+  console.log("Starting the consolidated backend. Frontend waits for actual database readiness.");
+  const backend = launch("backend", ["run", "dev"], environments.backend, true);
   let buffer = "";
   let frontendStarted = false;
   backend.stderr.pipe(process.stderr);
@@ -115,7 +118,7 @@ export async function main(args = process.argv.slice(2)) {
       if (!line.startsWith("[development.ready] ")) continue;
       let ready;
       try { ready = JSON.parse(line.slice("[development.ready] ".length)); } catch { stop(1); return; }
-      if (ready.database !== "evliter_dev" || ready.readyState !== 1 || ready.port !== backendPort) {
+      if (!isExpectedReadiness(ready, config.database)) {
         console.error("Actual backend identity rejected. Frontend not started."); stop(1); return;
       }
       if (!frontendStarted && !stopping) {
@@ -123,7 +126,7 @@ export async function main(args = process.argv.slice(2)) {
         clearTimeout(timer);
         clearInterval(progress);
         launch("frontend", ["run", "dev", "--", "--host", "127.0.0.1", "--port", String(frontendPort), "--strictPort", "--configLoader", "native"], environments.frontend);
-        console.log(`Canonical application: http://localhost:${frontendPort}; API: http://localhost:${backendPort}/api; database: evliter_dev.`);
+        console.log(`Canonical application: http://localhost:${frontendPort}; API: http://localhost:${backendPort}/api; database: ${config.database}.`);
       }
     }
     if (buffer.length > 65536) buffer = buffer.slice(-65536);
@@ -132,13 +135,17 @@ export async function main(args = process.argv.slice(2)) {
   progress = setInterval(() => console.log(`Waiting for actual backend readiness (${Math.round((Date.now() - startedAt) / 1000)}s); frontend remains stopped.`), 30000);
   // Cold dependency loading on this Windows host took over four minutes in isolation.
   // This budget includes module loading; the existing MongoDB connection deadlines are unchanged.
-  timer = setTimeout(() => { console.error("Backend did not establish evliter_dev readiness within 10 minutes. Development startup stopped."); stop(1); }, 600000);
+  timer = setTimeout(() => { console.error("Backend did not establish the configured database readiness within 10 minutes. Development startup stopped."); stop(1); }, 600000);
+}
+
+export function isExpectedReadiness(ready, database) {
+  return ready?.database === database && ready?.readyState === 1 && ready?.port === backendPort;
 }
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   main().catch(error => {
     const message = error instanceof Error ? error.message : "";
-    const safe = /^(Port \d+ is occupied\.|Isolated (development file missing\.|configuration rejected:|configuration check failed\.)|Start from the consolidated root|Use npm run dev)/.test(message);
+    const safe = /^(Port \d+ is occupied\.|The local \.env file|MONGODB_(?:URI|DB) |Development configuration check failed\.|Start from the consolidated root|Use npm run dev)/.test(message);
     console.error(safe ? message : "Development startup failed. Check the safe diagnostic above and docs/LOCAL_DEVELOPMENT.md.");
     process.exitCode = 1;
   });
