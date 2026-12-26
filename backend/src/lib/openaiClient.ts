@@ -1,4 +1,4 @@
-import OpenAI from "openai";
+import { OpenAI } from "openai";
 import { isServerlessRuntime } from "./runtime.js";
 
 export function createOpenAIClient(): OpenAI {
