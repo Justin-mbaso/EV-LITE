@@ -13,7 +13,7 @@ changed, repositories published or production records accessed in this task.
 | Root directory | `frontend` | `backend` |
 | Framework | Vite | Express |
 | Node | `24.x` | `24.x` |
-| Install | `npm ci` | `npm ci` |
+| Install | `npm ci` | `npm ci --include=dev` |
 | Build | `npm run build` | `npm run build` |
 | Output | `dist` | Vercel Express function (`src/index.ts` default export) |
 | Request duration | static hosting | at most 60 seconds configured |
@@ -127,3 +127,6 @@ References: [Vercel Express](https://vercel.com/docs/frameworks/backend/express)
 [Vite](https://vercel.com/docs/frameworks/frontend/vite),
 [Node runtime](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions),
 [Mongoose connection reuse](https://mongoosejs.com/docs/lambda.html).
+
+
+The backend install explicitly includes development dependencies because Preview sets NODE_ENV=production. TypeScript is required during compilation; omitting it caused the hosted build to fail with tsc: command not found. The lockfile and production runtime mode remain unchanged.
